@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore, type MenuItem } from '../store/store'
 import { isAbsolute, joinPath } from '../lib/paths'
 import { revealLine } from '../editor/views'
-import { clearLog, pickLogSource, shownLines, useEngineLog, type LogLine } from '../voxear/log'
+import { clearLog, lineSource, pickLogSource, shownLines, useEngineLog, type LogLine } from '../voxear/log'
 import { useVoxear } from '../voxear/voxear'
 import { Icon } from './Icon'
 
@@ -13,15 +13,20 @@ import { Icon } from './Icon'
  * when clicked.
  */
 
-async function openAt(line: LogLine) {
-  const root = useVoxear.getState().project?.root ?? useStore.getState().root
-  if (!line.file || !root) return
-  const path = isAbsolute(line.file) ? line.file : joinPath(root, line.file)
-  if (await useStore.getState().openFile(path)) revealLine(path, line.line ?? 1)
+/** Opens where a line came from: a script's file, or in the engine's checkout the Rust that logged it. */
+async function openAt(at: { file: string; line: number }) {
+  const { project } = useVoxear.getState()
+  // Rust paths are relative to the checkout, which is the folder open; scripts' are whole, or relative to the project.
+  const root = at.file.startsWith('crates/') ? useStore.getState().root : (project?.root ?? useStore.getState().root)
+  if (!root) return
+  const path = isAbsolute(at.file) ? at.file : joinPath(root, at.file)
+  if (await useStore.getState().openFile(path)) revealLine(path, at.line)
 }
 
 function Line({ line }: { line: LogLine }) {
   const [open, setOpen] = useState(false)
+  const inCheckout = useVoxear((s) => !!s.project?.sample)
+  const at = lineSource(line, inCheckout)
   return (
     <div className={`elog-line ${line.level}`} onClick={() => line.stack && setOpen(!open)}>
       <span className="elog-frame" title={`${line.seconds.toFixed(2)} s`}>
@@ -29,15 +34,15 @@ function Line({ line }: { line: LogLine }) {
       </span>
       <span className="elog-message">
         {line.message}
-        {line.file && (
+        {at && (
           <a
             className="elog-at"
             onClick={(e) => {
               e.stopPropagation()
-              void openAt(line)
+              void openAt(at)
             }}
           >
-            {line.file.split(/[\\/]/).pop()}:{line.line}
+            {at.file.split(/[\\/]/).pop()}:{at.line}
           </a>
         )}
         {open && line.stack && <pre className="elog-stack">{line.stack}</pre>}

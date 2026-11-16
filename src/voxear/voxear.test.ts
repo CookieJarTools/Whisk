@@ -3,7 +3,7 @@ import { parseProject } from './project'
 import { voxearConfigs } from './configs'
 import { parseSaved, summarize, treeOrder, windowOf, type ProfileFrame } from './summary'
 import { MARKER, removeScopes, scopeName, toggleScope } from './scopes'
-import { shownLines, type LogLine } from './log'
+import { lineSource, shownLines, type LogLine } from './log'
 
 /** A frame as the engine sends it: samples in tree order with their depth. */
 function frame(n: number, update: number, extra: Partial<ProfileFrame> = {}): ProfileFrame {
@@ -136,6 +136,15 @@ describe('temporary profiler scopes', () => {
 describe('the engine log', () => {
   const line = (number: number, level: LogLine['level'], message: string): LogLine => ({ number, level, message, seconds: 0, frame: number })
   const lines = [line(0, 'info', 'Loaded Day'), line(1, 'warn', 'Slow frame'), line(2, 'error', 'NullReference in Spinner')]
+
+  it('opens a script’s line at the script, and the engine’s own only in its checkout', () => {
+    const stack = '   at Hello.Spinner.OnDestroy() in /p/Hello/Scripts/Spinner.cs:line 36\n   at Voxear.Behaviour.Dispatch(Phase phase) in /v/managed/Voxear.Core/Objects/Behaviour.cs:line 299\n'
+    const script = { ...line(5, 'info', 'OnDestroy Pyramid'), from: 'script', file: 'crates/voxear_scripting/src/interop.rs', line: 1453, stack }
+    expect(lineSource(script, false)).toEqual({ file: '/p/Hello/Scripts/Spinner.cs', line: 36 })
+    const engine = { ...line(6, 'warn', 'slow'), from: 'voxear_render', file: 'crates/voxear_render/src/lib.rs', line: 10 }
+    expect(lineSource(engine, false)).toBeNull()
+    expect(lineSource(engine, true)).toEqual({ file: 'crates/voxear_render/src/lib.rs', line: 10 })
+  })
 
   it('filters by level, as the Console does, and by text', () => {
     expect(shownLines(lines, 'warning', '').map((l) => l.number)).toEqual([1, 2])

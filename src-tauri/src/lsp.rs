@@ -82,6 +82,10 @@ pub fn lsp_send(state: State<'_, LspState>, id: u32, message: String) -> Result<
 pub fn lsp_stop(state: State<'_, LspState>, id: u32) {
     if let Some(mut server) = state.servers.lock().unwrap().remove(&id) {
         let _ = server.child.kill();
+        // Reaped, or each one stopped stays behind as a zombie until Whisk closes.
+        std::thread::spawn(move || {
+            let _ = server.child.wait();
+        });
     }
 }
 

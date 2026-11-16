@@ -1,11 +1,13 @@
-import { ipc } from '../lib/ipc'
+import { ipc, type VoxearEngine } from '../lib/ipc'
 import { baseName, isAbsolute, joinPath } from '../lib/paths'
 import { isWindows, python as pythonCommand } from '../lib/platform'
 import { runCommand } from '../lib/runCommand'
 import { useSettings } from '../store/settings'
 import type { RunConfig } from '../run/configs'
 import { debuggerPort, editorInstance, PACKAGE_NAME } from '../unity/unity'
-import { engineEnv, engineLabel, linkFile, useVoxear } from '../voxear/voxear'
+import { engineEnv, engineLabel, linkFile, useVoxear, voxCommand } from '../voxear/voxear'
+import { openTerminal } from '../terminal/terminals'
+import { usePanel } from '../store/panel'
 
 /**
  * Debug adapters: the per-language programs that do the actual debugging,
@@ -243,6 +245,23 @@ function voxearLaunch(config: RunConfig, ctx: AdapterContext, args: string[]) {
   }
 }
 
+/**
+ * Builds the scripts before the debugger starts the game: netcoredbg waits only a few seconds for .NET to start in
+ * a program it launches, and a build takes longer. Engines without `vox scripts build` build them in a game run
+ * headless for a frame instead.
+ */
+async function buildScripts(engine: VoxearEngine, ctx: AdapterContext) {
+  const cwd = projectRoot(ctx)
+  const build = (args: string[]) => {
+    ctx.log(`> vox ${args.join(' ')}`)
+    return runCommand(voxCommand(engine, args), ctx.log, cwd)
+  }
+  let code = await build(['scripts', 'build', '.'])
+  // 2 is a usage error: an engine from before `vox scripts build`.
+  if (code === 2) code = await build(['run', '.', '--headless', '--frames', '1'])
+  if (code !== 0) throw new Error('The scripts didn’t build, so there’s nothing to debug. The errors are above.')
+}
+
 /** C# scripts in a game from `vox run`: the debugger starts the game, so breakpoints hit from its first frame. */
 const voxearGame: AdapterDef = {
   ...coreclr,
@@ -250,8 +269,36 @@ const voxearGame: AdapterDef = {
   languages: 'C# scripts in a Voxear game',
   autoInstall: true,
   async prepare(config, ctx) {
-    return voxearLaunch(config, ctx, config.debug?.args ?? ['run', '.'])
+    const args = config.debug?.args ?? ['run', '.']
+    if (args[0] !== 'run' || args.includes('--no-build')) return voxearLaunch(config, ctx, args)
+    await buildScripts(voxearEngine(ctx), ctx)
+    return voxearLaunch(config, ctx, [...args, '--no-build'])
   }
+}
+
+const EDITOR_WAIT_MS = 120_000
+
+/** Opens the editor in the Run panel and waits for it to answer on its link, for the debugger to attach to. */
+async function startEditor(config: RunConfig, ctx: AdapterContext) {
+  const engine = voxearEngine(ctx)
+  const root = projectRoot(ctx)
+  ctx.log('Opening the Voxear editor; the debugger attaches once it’s up.')
+  await openTerminal({
+    kind: 'run',
+    title: 'Voxear editor',
+    cwd: root,
+    program: engine.vox,
+    args: config.debug?.args ?? ['editor', '.'],
+    env: { ...engineEnv(engine), ...(config.env ?? {}) }
+  })
+  usePanel.getState().show('debug')
+  const started = Date.now()
+  while (Date.now() - started < EDITOR_WAIT_MS) {
+    const open = await ipc.voxearLink(linkFile(root, 'Editor')).catch(() => null)
+    if (open?.alive) return open
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  throw new Error('The Voxear editor didn’t open in time. Its output is in the Run panel.')
 }
 
 /** C# scripts in the Voxear editor: attaches to the one open on the project, or starts one. Stopping leaves it open. */
@@ -262,12 +309,11 @@ const voxearEditor: AdapterDef = {
   autoInstall: true,
   attach: true,
   async prepare(config, ctx) {
-    const open = useVoxear.getState().editor ?? (await ipc.voxearLink(linkFile(projectRoot(ctx), 'Editor')).catch(() => null))
-    if (open?.alive) {
-      ctx.log(`Attaching to the Voxear editor open on this project (process ${open.pid})`)
-      return { type: 'coreclr', request: 'attach', processId: open.pid, justMyCode: true }
-    }
-    return voxearLaunch(config, ctx, config.debug?.args ?? ['editor', '.'])
+    const found = useVoxear.getState().editor ?? (await ipc.voxearLink(linkFile(projectRoot(ctx), 'Editor')).catch(() => null))
+    // Started here rather than by the debugger: the editor takes longer to start .NET than netcoredbg waits.
+    const open = found?.alive ? found : await startEditor(config, ctx)
+    ctx.log(`Attaching to the Voxear editor open on this project (process ${open.pid})`)
+    return { type: 'coreclr', request: 'attach', processId: open.pid, justMyCode: true }
   }
 }
 

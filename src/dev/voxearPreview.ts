@@ -70,7 +70,7 @@ export function addVoxearPreview(handlers: Handlers, files: Record<string, strin
     }
     if (a.call === 'console.read') {
       const after = a.args?.after ?? 0
-      const lines = LOG.map(([level, message], number) => ({ number, level, message, from: 'scripts', seconds: number * 0.4, frame: number * 24, ...(level === 'error' ? { file: 'Scripts/Spinner.cs', line: 12, stack: '   at Hello.Spinner.Update() in Scripts/Spinner.cs:line 12' } : {}) }))
+      const lines = LOG.map(([level, message], number) => ({ number, level, message, from: 'script', seconds: number * 0.4, frame: number * 24, ...(level === 'error' ? { file: 'crates/voxear_scripting/src/interop.rs', line: 1453, stack: '   at Hello.Spinner.Update() in Scripts/Spinner.cs:line 12' } : {}) }))
       return { lines: lines.filter((l) => l.number >= after), next: LOG.length }
     }
     if (a.call === 'gpu.capture') throw { kind: 'not_allowed', message: 'RenderDoc is not loaded in this game' }

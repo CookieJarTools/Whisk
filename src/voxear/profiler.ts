@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import { ipc } from '../lib/ipc'
 import { baseName, isAbsolute, joinPath } from '../lib/paths'
-import { isWindows } from '../lib/platform'
 import { runCommand } from '../lib/runCommand'
 import { usePanel } from '../store/panel'
 import { useStore } from '../store/store'
 import { openTerminal } from '../terminal/terminals'
 import { parseSaved, type ProfileFrame, type SavedProfile } from './summary'
-import { call, isFailure, liveSource, useVoxear, type LinkName } from './voxear'
+import { call, isFailure, liveSource, useVoxear, voxCommand, type LinkName } from './voxear'
+import { pausedProgram, pausedText } from './paused'
 
 /**
  * The Profiler view's frames: read live from the game or editor running on
@@ -80,6 +80,10 @@ async function poll() {
     if (s.reading || !s.status) useProfiler.setState({ reading: null, status: 'Nothing is running on this project. Press ▶ on Play, or open the Voxear editor.' })
     return
   }
+  if (pausedProgram() === from) {
+    if (s.status !== pausedText(from)) useProfiler.setState({ status: pausedText(from) })
+    return
+  }
   // A different program: start again from its frames.
   const after = s.reading === from ? s.next : null
   try {
@@ -132,15 +136,6 @@ export async function savedProfiles(): Promise<{ name: string; path: string }[]>
 }
 
 const quote = (s: string) => (/[\s"']/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s)
-
-/** The engine's command line for `args`, with what the engine needs set around it when run through the shell. */
-function voxCommand(args: string[]): string | null {
-  const engine = useVoxear.getState().engine
-  if (!engine) return null
-  const line = [quote(engine.vox), ...args.map(quote)].join(' ')
-  if (!engine.home) return line
-  return isWindows ? `$env:VOXEAR_HOME=${quote(engine.home)}; & ${line}` : `VOXEAR_HOME=${quote(engine.home)} ${line}`
-}
 
 function needEngine(): boolean {
   if (useVoxear.getState().engine) return true
@@ -201,8 +196,9 @@ export async function captureGpuFrame() {
       useProfiler.setState({ busy: null })
     }
   }
-  if (!needEngine()) return
-  const command = voxCommand(['render', '.', '--renderdoc', '--frames', '30', '--out', '.voxear/Captures/Capture.png'])!
+  const engine = useVoxear.getState().engine
+  if (!needEngine() || !engine) return
+  const command = voxCommand(engine, ['render', '.', '--renderdoc', '--frames', '30', '--out', '.voxear/Captures/Capture.png'])
   useProfiler.setState({ busy: 'Rendering a frame to capture…' })
   const lines: string[] = []
   try {

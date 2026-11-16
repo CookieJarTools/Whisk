@@ -77,9 +77,12 @@ let execPath: string | null = null
 const breakpointFiles = new Map<number, { path: string; line: number }>()
 const MAX_CONSOLE = 5000
 
+/** Terminal colours and styles, which programs such as a Voxear game print even into a pipe. */
+const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g
+
 function print(kind: ConsoleLine['kind'], text: string) {
   useDebug.setState((s) => {
-    const lines = [...s.console, ...text.replace(/\r?\n$/, '').split(/\r?\n/).map((t) => ({ kind, text: t }))]
+    const lines = [...s.console, ...text.replace(ANSI, '').replace(/\r?\n$/, '').split(/\r?\n/).map((t) => ({ kind, text: t }))]
     return { console: lines.length > MAX_CONSOLE ? lines.slice(-MAX_CONSOLE) : lines }
   })
 }
@@ -321,6 +324,8 @@ export async function startDebugging(original: RunConfig) {
     if (useDebug.getState().state === 'starting') useDebug.setState({ state: 'running' })
   } catch (e) {
     print('error', e instanceof Error ? e.message : String(e))
+    // A program the adapter started for this session ends with it, rather than being left behind.
+    if (client && !adapter.attach) await Promise.race([client.request('disconnect', { terminateDebuggee: true }).catch(() => {}), new Promise((r) => setTimeout(r, 2000))])
     await endSession()
   }
 }

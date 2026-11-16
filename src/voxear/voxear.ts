@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { open } from '@tauri-apps/plugin-dialog'
 import { ipc, type VoxearEngine, type VoxearFailure, type VoxearLinkAbout } from '../lib/ipc'
 import { joinPath } from '../lib/paths'
+import { isWindows } from '../lib/platform'
 import { useSettings } from '../store/settings'
 import { useStore } from '../store/store'
 import { parseProject } from './project'
@@ -48,6 +49,15 @@ export const linkFile = (root: string, name: LinkName) => joinPath(joinPath(root
 /** The environment to start the engine's programs in: an install finds its files through VOXEAR_HOME. */
 export function engineEnv(engine: VoxearEngine | null): Record<string, string> {
   return engine?.home ? { VOXEAR_HOME: engine.home } : {}
+}
+
+const quote = (s: string) => (/[\s"'$]/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s)
+
+/** The engine's command line for `args`, for the shell, with VOXEAR_HOME set in front for an install. */
+export function voxCommand(engine: VoxearEngine, args: string[]): string {
+  const line = [quote(engine.vox), ...args.map(quote)].join(' ')
+  if (!engine.home) return line
+  return isWindows ? `$env:VOXEAR_HOME=${quote(engine.home)}; & ${line}` : `VOXEAR_HOME=${quote(engine.home)} ${line}`
 }
 
 export const isFailure = (e: unknown): e is VoxearFailure => !!e && typeof e === 'object' && 'kind' in e && 'message' in e

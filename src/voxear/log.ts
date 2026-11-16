@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { usePanel } from '../store/panel'
 import { call, isFailure, liveSource, useVoxear, type LinkName } from './voxear'
+import { pausedProgram, pausedText } from './paused'
 
 /**
  * The Engine log view's lines: the log of the game or editor running on the
@@ -19,6 +20,17 @@ export interface LogLine {
   line?: number
   stack?: string
   asset?: string
+}
+
+/**
+ * Where a line came from, to open: a script's line from the first frame of its stack, which is the script itself;
+ * the engine's own lines from the Rust file that logged them, which only the engine's checkout has.
+ */
+export function lineSource(line: LogLine, inCheckout: boolean): { file: string; line: number } | null {
+  const frame = line.stack ? /\bin (.+?):line (\d+)/.exec(line.stack) : null
+  if (frame) return { file: frame[1], line: Number(frame[2]) }
+  if (line.from === 'script' || !inCheckout || !line.file) return null
+  return { file: line.file, line: line.line ?? 1 }
 }
 
 const POLL_MS = 500
@@ -60,6 +72,10 @@ async function poll() {
   const from = s.source ?? liveSource()
   if (!from) {
     if (!s.status) useEngineLog.setState({ status: 'Nothing is running on this project. Its log shows here once a game or the editor runs.' })
+    return
+  }
+  if (pausedProgram() === from) {
+    if (s.status !== pausedText(from)) useEngineLog.setState({ status: pausedText(from) })
     return
   }
   const after = s.reading === from ? s.next : null
