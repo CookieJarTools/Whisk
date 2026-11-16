@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 
-/** The bottom panel under the editor: terminals, program output, tests and the debugger. */
+/** The bottom panel under the editor: terminals, program output, tests and the debugger, and a Voxear project's Profiler and engine log. */
 
-export type PanelView = 'terminal' | 'run' | 'tests' | 'debug'
+export type PanelView = 'terminal' | 'run' | 'tests' | 'debug' | 'profiler' | 'enginelog'
 
 const HEIGHT_KEY = 'whisk.panelHeight'
 

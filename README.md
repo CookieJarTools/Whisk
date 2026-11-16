@@ -6,6 +6,7 @@
   <a href="https://github.com/CookieJarTools/Whisk/releases/latest"><b>Download</b></a> ·
   <a href="#whats-in-it">What's in it</a> ·
   <a href="#unity">Unity</a> ·
+  <a href="#voxear">Voxear</a> ·
   <a href="#claude">Claude</a> ·
   <a href="#shortcuts">Shortcuts</a>
 </p>
@@ -107,6 +108,26 @@ Set-up adds a small package to the project (`Packages/com.cookiejar.ide.whisk`).
 On Linux, Unity finds Whisk wherever you keep the AppImage, once you've opened Whisk at least once. Debugging Unity on Linux also needs Mono (the `mono` package on Arch).
 
 Debugging works in the editor, which always uses Mono. Built players and IL2CPP builds can't be debugged from Whisk yet, and Unity's own tests run in Unity's Test Runner rather than in Whisk.
+
+## Voxear
+
+Open a [Voxear](https://github.com/CookieJarTools/Voxear) project, the folder with its `voxear.toml`, and there's nothing to set up. Whisk finds the engine the project runs with: the version it's pinned to, the build of the Voxear checkout it sits in, the newest one installed, or `vox` on your PATH. If it can't find one, a bar above the editor asks you to pick `vox` once.
+
+- **Play** in the box at the top runs the game. With the bug button, Whisk starts the game under the C# debugger, so breakpoints in your scripts stop from the very first frame, `Awake` and `Start` included. The first time, Whisk installs the debugger (netcoredbg) for you.
+- **Voxear editor** opens the editor on the project. The bug button attaches to the editor if it's already open, and Stop leaves it open.
+- **Play, debugging the engine** steps through the engine's own Rust with lldb-dap (the `lldb` package on Arch). Scripts are debugged with the bug button on Play instead: one debugger can't do both at once.
+- **Play with RenderDoc** runs the game ready to capture frames.
+
+While a game or the editor runs, the status bar says so, and two tabs appear in the bottom panel:
+
+- **Profiler** shows each frame's CPU and GPU time as a chart, the CPU's samples as a tree (or added up by name, wherever they ran), and the GPU's passes. Each has its mean, least and slowest over the last 60 frames, or the last 300, or all. The least is the one to compare: other programs only ever add time. Click a frame on the chart to see it alone, and double-click a sample to open its code. Frames are only taken while the Profiler is open, so a game you're not watching runs at full speed. **Save** keeps the frames in `.voxear/Profiles`, and **Profile a render** renders the project offscreen with everything timed and shows the result.
+- **Engine log** shows the game's or the editor's log, with warnings and errors in colour. A line from a script opens at its file and line.
+
+**⏱ Time it** above each method and function, in C# and in the engine's Rust, adds a temporary profiler scope to it, so it gets a row of its own in the Profiler; click it again to take it out. **Voxear: Remove temporary profiler scopes** takes them all out before you commit.
+
+**GPU capture** in the Profiler captures a frame in RenderDoc and opens it: the running game's next frame when it was started with **Play with RenderDoc**, or else a frame Whisk renders on its own. It needs [RenderDoc](https://renderdoc.org) installed.
+
+Open the Voxear source checkout itself and one of its samples (Hello, unless you pick another from the status bar) stands in for the project, so you can time and debug the engine against it.
 
 ## Claude
 

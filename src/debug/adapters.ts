@@ -5,6 +5,7 @@ import { runCommand } from '../lib/runCommand'
 import { useSettings } from '../store/settings'
 import type { RunConfig } from '../run/configs'
 import { debuggerPort, editorInstance, PACKAGE_NAME } from '../unity/unity'
+import { engineEnv, engineLabel, linkFile, useVoxear } from '../voxear/voxear'
 
 /**
  * Debug adapters: the per-language programs that do the actual debugging,
@@ -48,6 +49,8 @@ export interface AdapterDef {
   attach?: boolean
   /** Ships with Whisk, so there's nothing to install. */
   bundled?: boolean
+  /** Installed by itself the first time it's needed, rather than sending the user to Settings. */
+  autoInstall?: boolean
 }
 
 const abs = (root: string, p: string) => (isAbsolute(p) ? p : joinPath(root, p.replace(/\//g, root.includes('\\') ? '\\' : '/')))
@@ -214,7 +217,85 @@ const unity: AdapterDef = {
   }
 }
 
+/** The engine for the open Voxear project, or why there's none. */
+function voxearEngine(ctx: AdapterContext) {
+  const engine = useVoxear.getState().engine
+  if (!engine) throw new Error('Whisk can’t find the Voxear engine for this project. Choose it in the bar above the editor.')
+  ctx.log(engineLabel(engine))
+  return engine
+}
+
+/** The Voxear project's folder: the one open, or a sample in the engine's checkout. */
+const projectRoot = (ctx: AdapterContext) => useVoxear.getState().project?.root ?? ctx.root
+
+/** Starts the engine under netcoredbg, which waits for .NET to start in it and then debugs the scripts. */
+function voxearLaunch(config: RunConfig, ctx: AdapterContext, args: string[]) {
+  const engine = voxearEngine(ctx)
+  return {
+    type: 'coreclr',
+    request: 'launch',
+    program: engine.vox,
+    args,
+    cwd: projectRoot(ctx),
+    env: { ...engineEnv(engine), ...(config.env ?? {}) },
+    stopAtEntry: false,
+    justMyCode: true
+  }
+}
+
+/** C# scripts in a game from `vox run`: the debugger starts the game, so breakpoints hit from its first frame. */
+const voxearGame: AdapterDef = {
+  ...coreclr,
+  type: 'voxear-game',
+  languages: 'C# scripts in a Voxear game',
+  autoInstall: true,
+  async prepare(config, ctx) {
+    return voxearLaunch(config, ctx, config.debug?.args ?? ['run', '.'])
+  }
+}
+
+/** C# scripts in the Voxear editor: attaches to the one open on the project, or starts one. Stopping leaves it open. */
+const voxearEditor: AdapterDef = {
+  ...coreclr,
+  type: 'voxear-editor',
+  languages: 'C# scripts in the Voxear editor',
+  autoInstall: true,
+  attach: true,
+  async prepare(config, ctx) {
+    const open = useVoxear.getState().editor ?? (await ipc.voxearLink(linkFile(projectRoot(ctx), 'Editor')).catch(() => null))
+    if (open?.alive) {
+      ctx.log(`Attaching to the Voxear editor open on this project (process ${open.pid})`)
+      return { type: 'coreclr', request: 'attach', processId: open.pid, justMyCode: true }
+    }
+    return voxearLaunch(config, ctx, config.debug?.args ?? ['editor', '.'])
+  }
+}
+
+/** The engine's own Rust, with lldb-dap. .NET's signals for its threads are passed on quietly. */
+const voxearNative: AdapterDef = {
+  ...lldb,
+  type: 'voxear-native',
+  languages: 'The Voxear engine’s Rust',
+  async prepare(config, ctx) {
+    const engine = voxearEngine(ctx)
+    const env = { ...engineEnv(engine), ...(config.env ?? {}) }
+    return {
+      type: 'lldb',
+      request: 'launch',
+      program: engine.vox,
+      args: config.debug?.args ?? ['run', '.'],
+      cwd: projectRoot(ctx),
+      env: Object.entries(env).map(([k, v]) => `${k}=${v}`),
+      stopOnEntry: false,
+      // .NET suspends threads with the first real-time signal; a script's null reference still stops as SIGSEGV.
+      preRunCommands: ['process handle -p true -s false -n false 34']
+    }
+  }
+}
+
 export const BUILT_IN_ADAPTERS: AdapterDef[] = [coreclr, unity, python, lldb]
+/** Used by Voxear projects' configurations; installed and listed through netcoredbg and lldb-dap. */
+const VOXEAR_ADAPTERS: AdapterDef[] = [voxearGame, voxearEditor, voxearNative]
 
 /** Fills ${file}, ${fileDirname} and ${workspaceFolder} in a custom debugger's launch JSON. */
 export function fillLaunch(template: string, vars: { file: string; root: string }): Record<string, unknown> {
@@ -246,7 +327,7 @@ function customAdapter(c: CustomDebugger): AdapterDef {
 }
 
 export function allAdapters(): AdapterDef[] {
-  return [...BUILT_IN_ADAPTERS, ...useSettings.getState().customDebuggers.map(customAdapter)]
+  return [...BUILT_IN_ADAPTERS, ...VOXEAR_ADAPTERS, ...useSettings.getState().customDebuggers.map(customAdapter)]
 }
 
 export function adapterFor(type: string): AdapterDef | undefined {

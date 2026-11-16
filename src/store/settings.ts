@@ -36,6 +36,8 @@ export interface Settings {
   formatOnSave: boolean
   stickyHeader: boolean
   customDebuggers: CustomDebugger[]
+  /** The Voxear engine's `vox` picked by hand, for projects Whisk can't find one for; empty to find it. */
+  voxearEngine: string
 }
 
 interface SettingsStore extends Settings {
@@ -65,7 +67,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSaveIdleSeconds: 15,
   formatOnSave: false,
   stickyHeader: true,
-  customDebuggers: []
+  customDebuggers: [],
+  voxearEngine: ''
 }
 
 export const FONT_SIZES = { min: 10, max: 20, step: 0.5 }
@@ -92,8 +95,8 @@ function save(settings: Settings) {
 }
 
 function pick(s: SettingsStore): Settings {
-  const { hideTitleBar, hideExplorer, editorFontSize, wordWrap, scopeRails, codeLens, keymapPreset, keyOverrides, customServers, autoUpdate, prereleases, lint, reopenFiles, autoSaveOnBlur, autoSaveIdle, autoSaveIdleSeconds, formatOnSave, stickyHeader, customDebuggers } = s
-  return { hideTitleBar, hideExplorer, editorFontSize, wordWrap, scopeRails, codeLens, keymapPreset, keyOverrides, customServers, autoUpdate, prereleases, lint, reopenFiles, autoSaveOnBlur, autoSaveIdle, autoSaveIdleSeconds, formatOnSave, stickyHeader, customDebuggers }
+  const { hideTitleBar, hideExplorer, editorFontSize, wordWrap, scopeRails, codeLens, keymapPreset, keyOverrides, customServers, autoUpdate, prereleases, lint, reopenFiles, autoSaveOnBlur, autoSaveIdle, autoSaveIdleSeconds, formatOnSave, stickyHeader, customDebuggers, voxearEngine } = s
+  return { hideTitleBar, hideExplorer, editorFontSize, wordWrap, scopeRails, codeLens, keymapPreset, keyOverrides, customServers, autoUpdate, prereleases, lint, reopenFiles, autoSaveOnBlur, autoSaveIdle, autoSaveIdleSeconds, formatOnSave, stickyHeader, customDebuggers, voxearEngine }
 }
 
 export const useSettings = create<SettingsStore>((set, get) => ({

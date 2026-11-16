@@ -29,6 +29,10 @@ import { installAutoSave } from './editor/autoSave'
 import { installGit } from './git/store'
 import { installOpenArgs } from './lib/openArgs'
 import { installUnity } from './unity/unity'
+import { installVoxear } from './voxear/voxear'
+import { installProfiler } from './voxear/profiler'
+import { installEngineLog } from './voxear/log'
+import { voxearPlugin } from './voxear/plugin'
 
 /** How long a slid-in bar stays after the mouse leaves it, so brushing past doesn't flicker. */
 const PEEK_LINGER_MS = 350
@@ -69,8 +73,11 @@ export default function App() {
     installTests()
     installBreakpoints()
     installDebug()
-    loadPlugins([claudePlugin, testsPlugin])
+    loadPlugins([claudePlugin, testsPlugin, voxearPlugin])
     installUnity()
+    installVoxear()
+    installProfiler()
+    installEngineLog()
     installOpenArgs()
   }, [])
 

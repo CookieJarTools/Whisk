@@ -8,7 +8,9 @@ import { saveAllDirty } from '../editor/autoSave'
 import type { RunConfig } from '../run/configs'
 import { openTerminal } from '../terminal/terminals'
 import { DapClient } from './dap'
-import { adapterFor, customDebuggerFor } from './adapters'
+import { adapterFor, customDebuggerFor, type AdapterDef } from './adapters'
+import { ipc } from '../lib/ipc'
+import { runCommand } from '../lib/runCommand'
 import { fileKey, setExecLine, useBreakpoints } from './breakpoints'
 import { valueTree } from './valueTree'
 
@@ -247,6 +249,18 @@ function withDebugInfo(config: RunConfig): RunConfig {
   return { ...config, debug: { type: custom.id, program: relativePath(root, active) } }
 }
 
+/** Installs an adapter the first time it's needed, its output in the Debug console; how to start it, once installed. */
+async function installAdapter(adapter: AdapterDef): Promise<{ command: string; args: string[] } | null> {
+  print('info', `Installing ${adapter.label}, the debugger for ${adapter.languages}. This happens once.`)
+  const command = await adapter.install!()
+  print('out', `> ${command}`)
+  const code = await runCommand(command, (line) => print('out', line))
+  await ipc.refreshPath()
+  const resolved = code === 0 ? await adapter.resolve() : null
+  if (!resolved) print('error', `Couldn’t install ${adapter.label}. Settings › Debuggers can try again, or link to how to install it yourself.`)
+  return resolved
+}
+
 export async function startDebugging(original: RunConfig) {
   const root = useStore.getState().root
   if (!root || useDebug.getState().state !== 'idle') return
@@ -256,8 +270,8 @@ export async function startDebugging(original: RunConfig) {
     useStore.getState().toast(`Whisk can’t debug “${config.name}” yet. You can add a debugger for it in Settings › Debuggers.`)
     return
   }
-  const resolved = await adapter.resolve()
-  if (!resolved) {
+  let resolved = await adapter.resolve()
+  if (!resolved && !(adapter.autoInstall && adapter.install)) {
     useStore.getState().toast(`Debugging needs ${adapter.label}. Install it in Settings › Debuggers.`, 'error')
     useStore.getState().setSettingsOpen(true, 'debuggers')
     return
@@ -266,6 +280,11 @@ export async function startDebugging(original: RunConfig) {
   await saveAllDirty()
   useDebug.setState({ state: 'starting', config, console: [], frames: [], scopes: [], children: {}, threads: [], stopReason: null })
   usePanel.getState().show('debug')
+  if (!resolved) resolved = await installAdapter(adapter)
+  if (!resolved) {
+    useStore.getState().setSettingsOpen(true, 'debuggers')
+    return endSession()
+  }
   print('info', `Debugging ${config.name} with ${adapter.label}`)
 
   try {

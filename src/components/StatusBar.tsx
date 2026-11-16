@@ -9,6 +9,7 @@ import { shortcutLabel } from '../keymap/keymap'
 import { installUpdate, useUpdates } from '../updates/updates'
 import { useGit } from '../git/store'
 import { openBranchMenu } from '../git/menu'
+import { VoxearChip } from './VoxearPanels'
 
 export function StatusBar() {
   const active = useStore((s) => s.active)
@@ -54,6 +55,7 @@ export function StatusBar() {
         </button>
       )}
       <div className="sb-spacer" />
+      <VoxearChip />
       <BranchChip />
       {update && (
         <button className="sb-item sb-update" title="Restart Whisk to install the update" onClick={() => installUpdate()}>

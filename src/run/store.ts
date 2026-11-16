@@ -6,6 +6,8 @@ import { usePanel } from '../store/panel'
 import { closeTerminal, openTerminal, stopTerminal, useTerminals } from '../terminal/terminals'
 import { saveAllDirty } from '../editor/autoSave'
 import { currentFileConfig, detectConfigs, parseProjectConfigs, PROJECT_RUN_FILE, serializeProjectConfigs, type RunConfig } from './configs'
+import { useVoxear } from '../voxear/voxear'
+import { voxearConfigs } from '../voxear/configs'
 
 interface RunState {
   /** Shared ones from .whisk/run.json first, then the ones Whisk found. */
@@ -52,7 +54,10 @@ export async function loadConfigs() {
     const shared = parseProjectConfigs((await read(PROJECT_RUN_FILE)) ?? '')
     const found = await detectConfigs(files, read)
     if (useStore.getState().root !== root) return
-    const configs = [...shared, ...found]
+    const voxear = useVoxear.getState()
+    const project = voxear.project
+    const engine = project && (project.root === root || project.sample) ? voxearConfigs(voxear.engine, project.sample ? relativePath(root, project.root).replace(/\\/g, '/') : undefined) : []
+    const configs = [...shared, ...engine, ...found]
     const keep = useRun.getState().selected ?? remembered(root)
     const selected = configs.some((c) => c.id === keep) || keep === 'current-file' ? keep : (configs[0]?.id ?? 'current-file')
     useRun.setState({ configs, selected })
@@ -148,5 +153,9 @@ export function installRun() {
     root = s.root
     useRun.setState({ selected: null, running: {} })
     void loadConfigs()
+  })
+  // A Voxear project's configurations come once its engine is found.
+  useVoxear.subscribe((s, prev) => {
+    if (s.engine !== prev.engine || s.project !== prev.project) void loadConfigs()
   })
 }

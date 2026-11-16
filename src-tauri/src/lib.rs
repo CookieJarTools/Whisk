@@ -6,6 +6,7 @@ mod pty;
 mod search;
 mod system;
 mod updates;
+mod voxear;
 mod walk;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -32,6 +33,7 @@ pub fn run() {
         .manage(updates::UpdateState::default())
         .manage(lsp::LspState::default())
         .manage(pty::PtyState::default())
+        .manage(voxear::VoxearState::default())
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
             fs::read_text,
@@ -71,6 +73,9 @@ pub fn run() {
             pty::pty_resize,
             pty::pty_kill,
             system::append_log,
+            voxear::voxear_call,
+            voxear::voxear_link,
+            voxear::voxear_engine,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Whisk");

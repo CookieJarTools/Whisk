@@ -21,7 +21,8 @@ npm run tauri dev -- -- -- <folder> [file…]
 - `npm run typecheck` checks the TypeScript.
 - `cargo test --manifest-path src-tauri/Cargo.toml` runs the Rust tests.
 - `npm run tauri build` makes an installer in `src-tauri/target/release/bundle/nsis` on Windows, and an AppImage, a .deb and an .rpm under `src-tauri/target/release/bundle` on Linux.
-- `npx vite`, then open http://localhost:1420/preview.html, runs the interface in a browser with a stand-in backend and a sample project ([src/dev/preview.ts](src/dev/preview.ts)). Handy for checking layout without building the app.
+- `npx vite`, then open http://localhost:1420/preview.html, runs the interface in a browser with a stand-in backend and a sample project ([src/dev/preview.ts](src/dev/preview.ts)). Handy for checking layout without building the app. `preview.html?voxear` makes the sample a Voxear project with a game running, for the Profiler and the engine log.
+- With a game from `vox run` running on a project, `WHISK_VOXEAR_PROJECT=<project> cargo test --manifest-path src-tauri/Cargo.toml --lib voxear -- --ignored --nocapture` reads its frames, log and console, and asks it for a GPU capture.
 
 ## Where things are
 
@@ -36,6 +37,8 @@ npm run tauri dev -- -- -- <folder> [file…]
 | `src/tests` | The test runner and the report parsers (TRX, JUnit, Jest, cargo, go), with real reports in `fixtures` |
 | `src/debug` | The Debug Adapter Protocol client, adapters, breakpoints and the debug session |
 | `src/unity` | Spotting Unity projects, installing the Unity package, finding the editor to debug |
+| `src/voxear` | Voxear projects: finding the engine, run configurations, the Profiler's frames and maths (`summary.ts`), the engine log, temporary profiler scopes, and the plugin that adds "⏱ Time it" |
+| `src-tauri/src/voxear.rs` | Finding a project's Voxear engine, and calls on a running editor's or game's link (the `.voxear/Editor` and `.voxear/Game` files) |
 | `unity/com.cookiejar.ide.whisk` | The Unity package Whisk installs into projects (C#, Cookie Jar house style) |
 | `scripts/build-unity-debugger.mjs` | Builds the bundled Unity debug adapter from a pinned commit; runs before every build (needs git and the .NET SDK, which local Linux builds can do without) |
 | `src/lint` | Whisk's lint rules (`rules.ts`), their config and the project `.whisk/lint.json`, and merging with language-server errors |

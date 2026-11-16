@@ -94,11 +94,25 @@ export function TerminalTabs({ kind, empty, actions }: { kind: TerminalInfo['kin
   )
 }
 
-/** Views other features add to the panel (run output, tests, debugger). */
-const extraViews: { id: PanelView; label: string; render: () => ReactNode }[] = []
+interface ExtraView {
+  id: PanelView
+  label: string
+  render: () => ReactNode
+  /** A hook saying whether the view has a tab now, for views that belong to some projects only. */
+  useShown?: () => boolean
+}
 
-export function registerPanelView(view: { id: PanelView; label: string; render: () => ReactNode }) {
+/** Views other features add to the panel (run output, tests, debugger). */
+const extraViews: ExtraView[] = []
+
+export function registerPanelView(view: ExtraView) {
   if (!extraViews.some((v) => v.id === view.id)) extraViews.push(view)
+}
+
+/** The views with a tab now. The registry is filled once, at start-up, so the hooks run in the same order each time. */
+function useShownViews(): ExtraView[] {
+  const shown = extraViews.map((v) => v.useShown?.() ?? true)
+  return extraViews.filter((_, i) => shown[i])
 }
 
 function Resizer() {
@@ -132,6 +146,7 @@ export function BottomPanel() {
   const show = usePanel((s) => s.show)
   const close = usePanel((s) => s.close)
   const shells = useTerminals((s) => s.terminals.filter((t) => t.kind === 'shell').length)
+  const shownViews = useShownViews()
 
   // Opening the terminal view with nothing in it starts a shell, as Rider does.
   useEffect(() => {
@@ -139,8 +154,8 @@ export function BottomPanel() {
   }, [open, view, shells])
 
   if (!open) return null
-  const views = [{ id: 'terminal' as PanelView, label: 'Terminal' }, ...extraViews]
-  const extra = extraViews.find((v) => v.id === view)
+  const views = [{ id: 'terminal' as PanelView, label: 'Terminal' }, ...shownViews]
+  const extra = shownViews.find((v) => v.id === view)
   return (
     <section className="bottom-panel" style={{ height }}>
       <Resizer />

@@ -64,6 +64,31 @@ export interface Release {
   installable: boolean
 }
 
+/** A running Voxear editor or game, from the link file it writes in the project's `.voxear` folder. */
+export interface VoxearLinkAbout {
+  pid: number
+  kind: string
+  headless: boolean
+  version: string
+  /** Whether the process that wrote the file is still running. */
+  alive: boolean
+}
+
+/** Why a Voxear call wasn't answered: the engine's error kind, or `absent` / `gone` when nothing answers. */
+export interface VoxearFailure {
+  kind: string
+  message: string
+}
+
+/** The Voxear engine a project runs with. */
+export interface VoxearEngine {
+  vox: string
+  /** The VOXEAR_HOME to start it with, for an install. */
+  home: string | null
+  from: 'chosen' | 'environment' | 'pinned' | 'checkout' | 'installed' | 'path'
+  version: string | null
+}
+
 export interface UpdateInfo {
   version: string
   currentVersion: string
@@ -108,5 +133,9 @@ export const ipc = {
   checkUpdate: (tag?: string) => invoke<UpdateInfo | null>('check_update', { tag: tag ?? null }),
   downloadUpdate: () => invoke<void>('download_update'),
   installUpdate: () => invoke<void>('install_update'),
-  startupArgs: () => invoke<OpenArgs>('startup_args')
+  startupArgs: () => invoke<OpenArgs>('startup_args'),
+  /** A call on a running Voxear editor's or game's link; rejects with a VoxearFailure. */
+  voxearCall: <T = unknown>(file: string, call: string, args?: Record<string, unknown>) => invoke<T>('voxear_call', { file, call, args: args ?? null }),
+  voxearLink: (file: string) => invoke<VoxearLinkAbout | null>('voxear_link', { file }),
+  voxearEngine: (root: string, chosen: string | null) => invoke<VoxearEngine | null>('voxear_engine', { root, chosen })
 }

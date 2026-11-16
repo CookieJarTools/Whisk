@@ -13,6 +13,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { fileIcon } from './Sidebar'
 import { BottomPanel } from './BottomPanel'
 import { UnityBanner } from './UnityPanels'
+import { VoxearBanner } from './VoxearPanels'
 
 const NO_CRUMBS: CursorInfo['crumbs'] = []
 const LANES = 12
@@ -205,6 +206,7 @@ export function EditorArea() {
   return (
     <main className="main">
       <UnityBanner />
+      <VoxearBanner />
       <div className={`panes${split ? ' split' : ''}`} style={{ gridTemplateColumns: columns }}>
         {panes.map((p) => (
           <TabBar key={`bar${p}`} pane={p} split={split} />

@@ -242,6 +242,9 @@ export function mockCommand(name: string, handler: (args: any) => unknown) {
   handlers[name] = handler
 }
 
+// preview.html?voxear: a Voxear project with a game running on it.
+if (new URLSearchParams(location.search).has('voxear')) (await import('./voxearPreview')).addVoxearPreview(handlers, files, at, SEP)
+
 mockIPC((cmd, args) => (handlers[cmd] ? handlers[cmd](args) : null), { shouldMockEvents: true })
 mockWindows('main')
 
