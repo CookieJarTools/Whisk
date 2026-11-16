@@ -48,6 +48,29 @@ function toDiagnostic(item: any, plugin: LspPlugin): ServerDiagnostic {
 }
 
 /**
+ * A C# server that can't load a file's project (an import it can't find, say)
+ * doesn't say so: it checks the file with no .NET and no references, and every
+ * type in it comes out missing. Only then is System.Object itself missing (CS0518).
+ */
+export function projectDidNotLoad(items: { code?: unknown; message?: string }[]): boolean {
+  return items.some((d) => String(d.code) === 'CS0518' && !!d.message?.includes('System.Object'))
+}
+
+/** The server's errors for a file, or one warning in their place when they're all wrong. */
+function serverDiagnostics(view: EditorView, plugin: LspPlugin, items: any[]): Diagnostic[] {
+  if (!projectDidNotLoad(items)) return items.map((item) => toDiagnostic(item, plugin))
+  return [
+    {
+      from: 0,
+      to: view.state.doc.line(1).to,
+      severity: 'warning',
+      message: "The C# language server couldn't load this file's project, so it can't check the code here. Run dotnet build in the project's folder to see why.",
+      source: 'server'
+    }
+  ]
+}
+
+/**
  * Asks the server for a file's errors. Newer servers (csharp-ls among them)
  * only answer when asked ("pull" diagnostics) rather than sending them.
  */
@@ -65,7 +88,7 @@ export async function pullDiagnostics(view: EditorView) {
     return
   }
   if (!result || result.kind !== 'full' || LSPPlugin.get(view) !== plugin) return
-  publishDiagnostics(view, 'server', (result.items ?? []).map((item) => toDiagnostic(item, plugin)))
+  publishDiagnostics(view, 'server', serverDiagnostics(view, plugin, result.items ?? []))
 }
 
 const autoSync = ViewPlugin.fromClass(
@@ -101,7 +124,7 @@ export function mergedServerDiagnostics(): LSPClientExtension {
         const view = file.getView()
         const plugin = view && LSPPlugin.get(view)
         if (!view || !plugin) return false
-        publishDiagnostics(view, 'server', params.diagnostics.map((item: any) => toDiagnostic(item, plugin)))
+        publishDiagnostics(view, 'server', serverDiagnostics(view, plugin, params.diagnostics))
         return true
       }
     },
