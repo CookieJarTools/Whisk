@@ -4,6 +4,7 @@ import { voxearConfigs } from './configs'
 import { parseSaved, summarize, treeOrder, windowOf, type ProfileFrame } from './summary'
 import { MARKER, removeScopes, scopeName, toggleScope } from './scopes'
 import { lineSource, shownLines, type LogLine } from './log'
+import { shortCommand } from '../components/RunWidget'
 
 /** A frame as the engine sends it: samples in tree order with their depth. */
 function frame(n: number, update: number, extra: Partial<ProfileFrame> = {}): ProfileFrame {
@@ -44,6 +45,9 @@ describe('voxear projects', () => {
     expect(configs.map((c) => c.debug?.type)).toEqual(['voxear-game', 'voxear-game', 'voxear-editor', 'voxear-native'])
     expect(configs[3].command).toBe('')
     expect(voxearConfigs(null)[0].command).toBe('vox run .')
+    expect(shortCommand(configs[0].command)).toBe('vox run .')
+    expect(shortCommand('/run/media/x/target/release/vox editor .')).toBe('vox editor .')
+    expect(shortCommand('npm run dev')).toBe('npm run dev')
   })
 })
 

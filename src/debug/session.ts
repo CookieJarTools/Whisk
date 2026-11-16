@@ -291,7 +291,7 @@ export async function startDebugging(original: RunConfig) {
   print('info', `Debugging ${config.name} with ${adapter.label}`)
 
   try {
-    const launch = await adapter.prepare(config, { root, log: (line) => print('out', line) })
+    const launch = await adapter.prepare(config, { root, log: (line) => print('out', line), cancelled: () => useDebug.getState().state === 'idle' })
     client = await DapClient.start(resolved.command, resolved.args, root)
     client.onEvent = (event, body) => {
       onEventHook(event)
@@ -314,7 +314,8 @@ export async function startDebugging(original: RunConfig) {
       locale: 'en-GB'
     })
     // Adapters answer launch only after configuration is done, so don't wait on it here.
-    const launched = client.request('launch', { name: config.name, ...launch })
+    const command = launch.request === 'attach' && adapter.attachRequest ? 'attach' : 'launch'
+    const launched = client.request(command, { name: config.name, ...launch })
     launched.catch(() => {})
     await Promise.race([initialized, launched.then(() => initialized)])
     await sendAllBreakpoints()

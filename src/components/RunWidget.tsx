@@ -8,6 +8,14 @@ import { useTerminals } from '../terminal/terminals'
 import { startDebugging, useDebug } from '../debug/session'
 import { Icon } from './Icon'
 
+/** A command as the menu shows it: a program named by its whole path, as an engine's is, by its name alone. */
+export function shortCommand(command: string): string {
+  const program = /^"([^"]*)"|^\S+/.exec(command)
+  const path = program?.[1] ?? program?.[0] ?? ''
+  if (!/^(?:[A-Za-z]:)?[\\/]/.test(path)) return command
+  return path.split(/[\\/]/).pop() + command.slice(program![0].length)
+}
+
 /** Rider's run widget in the title bar: pick a configuration, then run, debug or stop it. */
 export function RunWidget() {
   const configs = useRun((s) => s.configs)
@@ -43,11 +51,14 @@ export function RunWidget() {
     useStore.getState().openMenu(r.left, r.bottom + 4, items)
   }
 
-  const item = (c: RunConfig): MenuItem => ({
-    label: c.id === selected ? `● ${c.name}` : c.name,
-    hint: c.command.length > 36 ? c.command.slice(0, 34) + '…' : c.command,
-    onSelect: () => selectConfig(c.id)
-  })
+  const item = (c: RunConfig): MenuItem => {
+    const hint = shortCommand(c.command)
+    return {
+      label: c.id === selected ? `● ${c.name}` : c.name,
+      hint: hint.length > 36 ? hint.slice(0, 34) + '…' : hint,
+      onSelect: () => selectConfig(c.id)
+    }
+  }
 
   return (
     <div className="run-widget">

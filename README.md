@@ -113,8 +113,8 @@ Debugging works in the editor, which always uses Mono. Built players and IL2CPP 
 
 Open a [Voxear](https://github.com/CookieJarTools/Voxear) project, the folder with its `voxear.toml`, and there's nothing to set up. Whisk finds the engine the project runs with: the version it's pinned to, the build of the Voxear checkout it sits in, the newest one installed, or `vox` on your PATH. If it can't find one, a bar above the editor asks you to pick `vox` once.
 
-- **Play** in the box at the top runs the game. With the bug button, Whisk starts the game under the C# debugger, so breakpoints in your scripts stop from the very first frame, `Awake` and `Start` included. The first time, Whisk installs the debugger (netcoredbg) for you.
-- **Voxear editor** opens the editor on the project. The bug button attaches to the editor if it's already open, and Stop leaves it open.
+- **Play** in the box at the top runs the game. With the bug button, Whisk builds your scripts, then starts the game under the C# debugger, so breakpoints in your scripts stop from the very first frame, `Awake` and `Start` included. The first time, Whisk installs the debugger (netcoredbg) for you. While the game is paused at a breakpoint, the Profiler and the log wait for it to go on.
+- **Voxear editor** opens the editor on the project. The bug button attaches to the editor, opening it first if it isn't open. The editor starts .NET the first time you press Play in it, so Whisk attaches then. Stop leaves the editor open.
 - **Play, debugging the engine** steps through the engine's own Rust with lldb-dap (the `lldb` package on Arch). Scripts are debugged with the bug button on Play instead: one debugger can't do both at once.
 - **Play with RenderDoc** runs the game ready to capture frames.
 

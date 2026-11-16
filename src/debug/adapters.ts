@@ -5,7 +5,7 @@ import { runCommand } from '../lib/runCommand'
 import { useSettings } from '../store/settings'
 import type { RunConfig } from '../run/configs'
 import { debuggerPort, editorInstance, PACKAGE_NAME } from '../unity/unity'
-import { engineEnv, engineLabel, linkFile, useVoxear, voxCommand } from '../voxear/voxear'
+import { call, engineEnv, engineLabel, linkFile, useVoxear, voxCommand } from '../voxear/voxear'
 import { openTerminal } from '../terminal/terminals'
 import { usePanel } from '../store/panel'
 
@@ -32,6 +32,8 @@ export interface AdapterContext {
   root: string
   /** For build output, shown in the Debug console. */
   log(line: string): void
+  /** Whether the session was stopped while it was getting ready, for an adapter that waits on something. */
+  cancelled(): boolean
 }
 
 export interface AdapterDef {
@@ -53,6 +55,8 @@ export interface AdapterDef {
   bundled?: boolean
   /** Installed by itself the first time it's needed, rather than sending the user to Settings. */
   autoInstall?: boolean
+  /** Attaches with DAP's own `attach` request when `prepare` asks to attach; the Unity adapter takes it inside `launch`. */
+  attachRequest?: boolean
 }
 
 const abs = (root: string, p: string) => (isAbsolute(p) ? p : joinPath(root, p.replace(/\//g, root.includes('\\') ? '\\' : '/')))
@@ -278,6 +282,20 @@ const voxearGame: AdapterDef = {
 
 const EDITOR_WAIT_MS = 120_000
 
+/**
+ * Waits for .NET in the editor, which starts the first time Play is pressed there: until then there's nothing to
+ * attach to. Engines that don't say whether it has started are attached to straight away.
+ */
+async function dotnetInEditor(ctx: AdapterContext) {
+  const started = async () => (await call<{ dotnet_started?: boolean }>('Editor', 'editor.state').catch(() => null))?.dotnet_started ?? true
+  if (await started()) return
+  ctx.log('The Voxear editor starts .NET the first time you press Play in it. Press Play there, and Whisk attaches.')
+  while (!(await started())) {
+    if (ctx.cancelled()) throw new Error('Stopped waiting for the editor to start .NET.')
+    await new Promise((r) => setTimeout(r, 500))
+  }
+}
+
 /** Opens the editor in the Run panel and waits for it to answer on its link, for the debugger to attach to. */
 async function startEditor(config: RunConfig, ctx: AdapterContext) {
   const engine = voxearEngine(ctx)
@@ -308,10 +326,12 @@ const voxearEditor: AdapterDef = {
   languages: 'C# scripts in the Voxear editor',
   autoInstall: true,
   attach: true,
+  attachRequest: true,
   async prepare(config, ctx) {
     const found = useVoxear.getState().editor ?? (await ipc.voxearLink(linkFile(projectRoot(ctx), 'Editor')).catch(() => null))
     // Started here rather than by the debugger: the editor takes longer to start .NET than netcoredbg waits.
     const open = found?.alive ? found : await startEditor(config, ctx)
+    await dotnetInEditor(ctx)
     ctx.log(`Attaching to the Voxear editor open on this project (process ${open.pid})`)
     return { type: 'coreclr', request: 'attach', processId: open.pid, justMyCode: true }
   }
