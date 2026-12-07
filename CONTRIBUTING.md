@@ -35,7 +35,7 @@ npm run tauri dev -- -- -- <folder> [file…]
 | `src/terminal` | Terminal sessions (xterm.js on top of `pty.rs`) |
 | `src/run` | Run configurations: finding them, `.whisk/run.json`, running them |
 | `src/tests` | The test runner and the report parsers (TRX, JUnit, Jest, cargo, go), with real reports in `fixtures` |
-| `src/debug` | The Debug Adapter Protocol client, adapters, breakpoints and the debug session |
+| `src/debug` | The Debug Adapter Protocol client, adapters, breakpoints, watches, exception filters and the debug session, and the breakpoint features Whisk does itself when an adapter can't (`emulation.ts`) |
 | `src/unity` | Spotting Unity projects, installing the Unity package, finding the editor to debug |
 | `src/voxear` | Voxear projects: finding the engine, run configurations, the Profiler's frames and maths (`summary.ts`), the engine log, temporary profiler scopes, and the plugin that adds "⏱ Time it" |
 | `src-tauri/src/voxear.rs` | Finding a project's Voxear engine, and calls on a running editor's or game's link (the `.voxear/Editor` and `.voxear/Game` files) |

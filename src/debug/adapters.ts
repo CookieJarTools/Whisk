@@ -8,6 +8,7 @@ import { debuggerPort, editorInstance, PACKAGE_NAME } from '../unity/unity'
 import { call, engineEnv, engineLabel, linkFile, useVoxear, voxCommand } from '../voxear/voxear'
 import { openTerminal } from '../terminal/terminals'
 import { usePanel } from '../store/panel'
+import type { HitMode } from './breakpoints'
 
 /**
  * Debug adapters: the per-language programs that do the actual debugging,
@@ -57,6 +58,13 @@ export interface AdapterDef {
   autoInstall?: boolean
   /** Attaches with DAP's own `attach` request when `prepare` asks to attach; the Unity adapter takes it inside `launch`. */
   attachRequest?: boolean
+  /**
+   * How it writes each kind of hit count in DAP's `hitCondition`, which every adapter reads its own way. Whisk counts
+   * the hits itself for kinds that aren't here, and for adapters that claim hit counts but ignore them (Unity's).
+   */
+  hitConditions?: Partial<Record<HitMode, (count: number) => string>>
+  /** Clearer names for its exception filters than its own. */
+  exceptionLabels?: Record<string, string>
 }
 
 const abs = (root: string, p: string) => (isAbsolute(p) ? p : joinPath(root, p.replace(/\//g, root.includes('\\') ? '\\' : '/')))
@@ -82,6 +90,7 @@ const coreclr: AdapterDef = {
   languages: 'C# and other .NET languages',
   homepage: 'https://github.com/Samsung/netcoredbg',
   prerequisite: { program: 'dotnet', label: '.NET SDK', url: 'https://dotnet.microsoft.com/download' },
+  exceptionLabels: { all: 'All exceptions, even caught ones', 'user-unhandled': 'Exceptions your code doesn’t catch' },
   async install() {
     const dir = await ipc.debuggersDir()
     if (!isWindows) return `curl -fsSL https://github.com/Samsung/netcoredbg/releases/latest/download/netcoredbg-linux-amd64.tar.gz | tar -xz -C '${dir}'`
@@ -121,6 +130,7 @@ const python: AdapterDef = {
   languages: 'Python',
   homepage: 'https://github.com/microsoft/debugpy',
   prerequisite: { program: pythonCommand, label: 'Python', url: 'https://www.python.org/downloads/' },
+  hitConditions: { equal: (n) => `${n}`, atLeast: (n) => `>=${n}`, every: (n) => `%${n}` },
   async install() {
     const pip = `${pythonCommand} -m pip install --user --upgrade debugpy`
     if (isWindows) return pip
@@ -154,6 +164,8 @@ const lldb: AdapterDef = {
   label: 'lldb-dap',
   languages: 'C, C++ and Rust',
   homepage: 'https://lldb.llvm.org/resources/lldbdap.html',
+  // A number N, which it takes as "ignore the first N - 1 hits".
+  hitConditions: { atLeast: (n) => `${n}` },
   // On Linux it comes with the distribution's lldb package.
   install: isWindows ? async () => 'winget install -e --id LLVM.LLVM --accept-package-agreements --accept-source-agreements' : undefined,
   async resolve() {

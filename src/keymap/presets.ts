@@ -28,6 +28,7 @@ const RIDER: Record<string, string[]> = {
   'run.debug': ['Shift+F9'],
   'run.stop': ['Ctrl+F2'],
   'debug.toggleBreakpoint': ['Ctrl+F8'],
+  'debug.editBreakpoint': ['Ctrl+Shift+F8'],
   'debug.resume': ['F9'],
   'debug.stepOver': ['F8'],
   'debug.stepInto': ['F7'],
