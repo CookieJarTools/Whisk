@@ -18,6 +18,7 @@ import { compareWithClipboard, compareWithFile } from '../editor/compare'
 import { gotoChange, showFileDiff } from '../git/gutter'
 import { toggleBlame } from '../git/blame'
 import { pull, push, useGit } from '../git/store'
+import { openStashDialog, showFileHistory, showGit, showSelectionHistory, showStashes, toggleGit } from '../git/history'
 import { usePanel } from '../store/panel'
 import { openTerminal } from '../terminal/terminals'
 import { runSelected, stopSelected } from '../run/store'
@@ -101,6 +102,27 @@ export const BUILT_IN_ACTIONS: Action[] = [
   { id: 'git.diff', title: 'Show changes in this file', category: 'Git', editor: true, run: onEditor((v) => (useGit.getState().repo ? (showFileDiff(v), true) : false)) },
   { id: 'git.nextChange', title: 'Next change', category: 'Git', editor: true, run: onEditor((v) => gotoChange(v, 1)) },
   { id: 'git.previousChange', title: 'Previous change', category: 'Git', editor: true, run: onEditor((v) => gotoChange(v, -1)) },
+  { id: 'view.gitPanel', title: 'Show / hide Git', category: 'Layout', run: toggleGit },
+  { id: 'git.log', title: 'Show Git log', category: 'Git', run: () => showGit('log') },
+  {
+    id: 'git.history',
+    title: 'Show history for this file',
+    category: 'Git',
+    editor: true,
+    run: () => {
+      const path = store().active
+      if (path && !path.startsWith('diff:')) showFileHistory(path)
+    }
+  },
+  {
+    id: 'git.historySelection',
+    title: 'Show history for selection',
+    category: 'Git',
+    editor: true,
+    run: onEditor((v) => (void showSelectionHistory(v, store().active!), true))
+  },
+  { id: 'git.stash', title: 'Stash changes…', category: 'Git', run: openStashDialog },
+  { id: 'git.unstash', title: 'Unstash changes…', category: 'Git', run: showStashes },
   { id: 'app.settings', title: 'Settings', category: 'General', run: () => store().setSettingsOpen(true) },
   { id: 'app.actions', title: 'Find action', category: 'General', run: () => store().openPalette('actions') },
   { id: 'app.openFolder', title: 'Open folder…', category: 'General', run: pickFolder },

@@ -31,6 +31,8 @@ const PATHS = {
   split: 'M4 5h16v14H4zM12 5v14',
   diff: 'M7 4v10M3 9h8M13 17h8M17 4l-4 4 4 4',
   branch: 'M6 4v12M6 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 8c0 5-12 3-12 8',
+  stash: 'M4 14v5h16v-5M12 4v10M8 10l4 4 4-4',
+  unstash: 'M4 14v5h16v-5M12 14V4M8 8l4-4 4 4',
   play: 'M7 4l13 8-13 8z',
   stop: 'M6 6h12v12H6z',
   bug: 'M9 7V5a3 3 0 0 1 6 0v2M7 9h10v5a5 5 0 0 1-10 0zM3 12h4M17 12h4M4 7l3 2M20 7l-3 2M4 19l3-2M20 19l-3-2M12 11v8',

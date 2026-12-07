@@ -7,6 +7,7 @@ import { Icon, type IconName } from './Icon'
 import { CommitPanel } from './CommitPanel'
 import { useGit } from '../git/store'
 import { repoRelative } from '../git/git'
+import { explorerHistoryItems } from '../git/history'
 import { shortcutLabel } from '../keymap/keymap'
 
 const INDENT = 14
@@ -243,6 +244,11 @@ function FileTree({ root }: { root: string }) {
             className={`tree-row${entry.is_dir ? ' dir' : ''}${isActive ? ' active' : ''}${focus === entry.path ? ' focused' : ''}${gitClass(entry.path, entry.is_dir)}`}
             style={{ paddingLeft: BASE_PAD + depth * INDENT }}
             onClick={() => activate(row)}
+            onContextMenu={(e) => {
+              const items = explorerHistoryItems(entry.path, entry.is_dir)
+              setFocus(entry.path)
+              if (items.length) useStore.getState().openMenu(e.clientX, e.clientY, items)
+            }}
             title={entry.path}
           >
             {ancestors.map((dir, level) => (

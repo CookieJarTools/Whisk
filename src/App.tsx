@@ -11,6 +11,7 @@ import { UsagesPopup } from './components/UsagesPopup'
 import { ContextMenu, Toasts } from './components/Overlays'
 import { SettingsDialog } from './components/Settings'
 import { Welcome } from './components/Welcome'
+import { GitDialogs } from './components/GitView'
 import { loadPlugins } from './plugins/host'
 import { stopAllServers } from './lsp/servers'
 import claudePlugin from './plugins/claude'
@@ -122,6 +123,7 @@ export default function App() {
       <NewProjectWizard />
       <UsagesPopup />
       <SettingsDialog />
+      <GitDialogs />
       <ContextMenu />
       <Toasts />
     </div>

@@ -4,6 +4,8 @@ import { DebugView } from './DebugView'
 import { ProfilerView } from './ProfilerView'
 import { EngineLogView } from './EngineLogView'
 import { useVoxear } from '../voxear/voxear'
+import { GitView } from './GitView'
+import { useGit } from '../git/store'
 
 // The bottom panel's Run, Tests and Debug views (the terminal view is built in).
 registerPanelView({
@@ -13,6 +15,9 @@ registerPanelView({
 })
 registerPanelView({ id: 'tests', label: 'Tests', render: () => <TestsView /> })
 registerPanelView({ id: 'debug', label: 'Debug', render: () => <DebugView /> })
+
+// The git log, histories and stashes, when the project is in a repository.
+registerPanelView({ id: 'git', label: 'Git', render: () => <GitView />, useShown: () => useGit((s) => !!s.repo) })
 
 // A Voxear project's Profiler and its engine's log.
 const useVoxearProject = () => useVoxear((s) => !!s.project)

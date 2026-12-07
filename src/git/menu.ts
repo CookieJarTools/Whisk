@@ -1,7 +1,8 @@
 import { useStore, type MenuItem } from '../store/store'
 import { checkout, fetch, listBranches, pull, push, useGit } from './store'
+import { openStashDialog, showGit, showStashes } from './history'
 
-/** The branch menu from the status bar: pull, push, fetch, and switching or making branches. */
+/** The branch menu from the status bar: pull, push, fetch, stashes, the log, and switching or making branches. */
 export async function openBranchMenu(x: number, y: number) {
   const branches = await listBranches()
   const busy = !!useGit.getState().busy
@@ -10,6 +11,9 @@ export async function openBranchMenu(x: number, y: number) {
     { label: 'Push', onSelect: busy ? undefined : () => void push() },
     { label: 'Fetch', onSelect: busy ? undefined : () => void fetch() },
     { label: 'Commit…', onSelect: () => useStore.getState().setSideView('commit') },
+    { label: 'Stash changes…', onSelect: busy ? undefined : openStashDialog },
+    { label: 'Unstash changes…', onSelect: showStashes },
+    { label: 'Show log', onSelect: () => showGit('log') },
     { type: 'divider' },
     {
       label: 'New branch…',

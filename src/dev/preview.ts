@@ -126,6 +126,85 @@ handlers.git = ({ args }: { args: string[] }) => {
   }
 }
 
+// A pretend history for the Git view: a few hundred commits with a merged branch and tags, and two stashes.
+const NOW = Math.floor(Date.now() / 1000)
+const SUBJECTS = ['Tune movement', 'Add armour', 'Inventory slots', 'Fix the jump height', 'Player health', 'Tidy up input', 'Spawn points']
+const fakeHash = (i: number) => (i === 0 ? H : ((i * 2654435761) >>> 0).toString(16).padStart(8, '0').repeat(5))
+const history = Array.from({ length: 260 }, (_, i) => ({
+  hash: fakeHash(i),
+  parents: i === 259 ? [] : [fakeHash(i + 1)],
+  author: i % 3 ? 'Joseph Cook' : 'Sam Lee',
+  time: NOW - 3600 - i * 26000,
+  refs: ({ 0: 'HEAD -> refs/heads/main', 1: 'refs/remotes/origin/main, refs/remotes/origin/HEAD', 9: 'tag: refs/tags/v0.2.0', 40: 'tag: refs/tags/v0.1.0' } as Record<number, string>)[i] ?? '',
+  subject: i === 2 ? "Merge branch 'feature/inventory'" : `${SUBJECTS[i % SUBJECTS.length]}${i > 6 ? ` (${260 - i})` : ''}`
+}))
+// feature/inventory: two commits off the sixth, merged by the third.
+history[2].parents.push(fakeHash(1000))
+history.splice(4, 0, { hash: fakeHash(1000), parents: [fakeHash(1001)], author: 'Sam Lee', time: history[3].time - 600, refs: 'refs/heads/feature/inventory', subject: 'Inventory: drag and drop' })
+history.splice(6, 0, { hash: fakeHash(1001), parents: [fakeHash(6)], author: 'Sam Lee', time: history[5].time - 600, refs: '', subject: 'Inventory model' })
+const stashes = [
+  { hash: 'c0ffee0000000000000000000000000000000001', parents: [H, fakeHash(2000)], time: NOW - 5400, subject: 'WIP on main: f7a5e68 Tune movement' },
+  { hash: 'c0ffee0000000000000000000000000000000002', parents: [fakeHash(3), fakeHash(2001), fakeHash(2002)], time: NOW - 200000, subject: 'On feature/inventory: Half-done drag preview' }
+]
+const record = (c: (typeof history)[number], extra = '') =>
+  `\x1e${c.hash}\x1f${c.parents.join(' ')}\x1f${c.author}\x1f${c.author.split(' ')[0].toLowerCase()}@example.com\x1f${c.time}\x1f${c.refs}\x1f${c.subject}\x1f${extra}\n`
+const playerAt = (hash: string) => committedPlayer.replace('speed = 3f', `speed = ${(history.findIndex((c) => c.hash === hash) % 5) + 1}f`)
+
+function historyGit(all: string[]) {
+  const ok = (stdout: string) => ({ code: 0, stdout, stderr: '' })
+  const args = all.filter((a, i) => a !== '-c' && all[i - 1] !== '-c')
+  const option = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1]
+  switch (args[0]) {
+    case 'log': {
+      const skip = Number(option('skip') ?? 0)
+      const count = args.includes('-1') ? 1 : Number(option('max-count') ?? 200)
+      const grep = option('grep')?.toLowerCase()
+      const lines = args.find((a) => a.startsWith('-L'))
+      let list = history
+      if (args.includes('-1')) list = history.filter((c) => c.hash.startsWith(args[args.indexOf('-1') + 1].replace('^{commit}', '')))
+      if (grep) list = list.filter((c) => c.subject.toLowerCase().includes(grep))
+      if (lines) {
+        const patch = (n: number) => `diff --git a/Player.cs b/Player.cs\n--- a/Player.cs\n+++ b/Player.cs\n@@ -8,2 +8,2 @@\n-        [SerializeField] private float speed = ${n}f;\n+        [SerializeField] private float speed = ${n + 1}f;\n         private int health = 100;`
+        list = history.filter((_, i) => i % 11 === 3)
+        return ok(list.slice(skip, skip + count).map((c, i) => record(c, `\n${patch(i + 2)}\n`)).join(''))
+      }
+      if (args.includes('--follow')) {
+        list = history.filter((_, i) => i % 3 === 0)
+        return ok(list.slice(skip, skip + count).map((c) => record(c, `\n${c === list[list.length - 1] ? 'A' : 'M'}\tPlayer.cs\n`)).join(''))
+      }
+      return ok(list.slice(skip, skip + count).map((c) => record(c)).join(''))
+    }
+    case 'diff-tree':
+      return ok(args.includes('--root') ? 'A\0Player.cs\0A\0README.md\0' : 'M\0Player.cs\0A\0Assets/Inventory/Slot.cs\0R091\0Assets/Old.cs\0Assets/Renamed.cs\0')
+    case 'show': {
+      if (args.includes('-s')) {
+        const c = history.find((h) => h.hash === args[args.length - 1])
+        return ok(`${c?.subject ?? 'Stashed changes'}\n\nWhy it changed, in a sentence or two.\n`)
+      }
+      const spec = args.find((a) => a.includes(':'))
+      if (!spec || spec.startsWith('HEAD:')) return null
+      const [rev, path] = spec.split(':')
+      return path === 'Player.cs' ? ok(playerAt(rev)) : ok(`// ${path} at ${rev.slice(0, 7)}\n`)
+    }
+    case 'stash':
+      if (args[1] === 'list') {
+        return ok(args.some((a) => a.includes('%gs')) ? stashes.map((s) => `${s.hash}\x1f${s.parents.join(' ')}\x1f${s.time}\x1f${s.subject}\x1e\n`).join('') : stashes.map((s) => s.hash).join('\n'))
+      }
+      if (args[1] === 'pop' || args[1] === 'drop') stashes.splice(Number(/\{(\d+)\}/.exec(args[2])?.[1] ?? 0), 1)
+      return ok('')
+    case 'for-each-ref':
+      return ok('refs/heads/feature/inventory\nrefs/heads/main\nrefs/remotes/origin/HEAD\nrefs/remotes/origin/main\n')
+    case 'ls-tree':
+      return ok('Notes/todo.md\0')
+    case 'merge-base':
+      return { code: 1, stdout: '', stderr: '' }
+    default:
+      return null
+  }
+}
+const plainGit = handlers.git
+handlers.git = (a: { args: string[] }) => historyGit(a.args) ?? plainGit(a)
+
 // A pretend shell: echoes what's typed and answers each line with a prompt.
 let nextPty = 1
 const prompt = `\x1b[32mPS\x1b[0m ${ROOT}> `

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store/store'
 import { absolutePath, runGit, type GitFile } from '../git/git'
 import { commit, fetch, headText, openRepo, pull, push, refreshGit, rollback, useGit } from '../git/store'
+import { openStashDialog, showStashes } from '../git/history'
 import { getView } from '../editor/views'
 import { ipc } from '../lib/ipc'
 import { baseName } from '../lib/paths'
@@ -15,7 +16,7 @@ import { fileIcon } from './Sidebar'
  * Click a file to see its changes side by side.
  */
 
-const LETTER: Record<GitFile['status'], string> = {
+export const LETTER: Record<GitFile['status'], string> = {
   modified: 'M',
   added: 'A',
   deleted: 'D',
@@ -168,6 +169,12 @@ export function CommitPanel() {
         </button>
         <button className="icon-btn" title={`Push ${shortcutLabel('git.push')}`} disabled={!!busy} onClick={() => void push()}>
           <Icon name="download" size={13} style={{ transform: 'rotate(180deg)' }} />
+        </button>
+        <button className="icon-btn" title="Stash changes…" disabled={!!busy} onClick={openStashDialog}>
+          <Icon name="stash" size={13} />
+        </button>
+        <button className="icon-btn" title="Unstash changes…" onClick={showStashes}>
+          <Icon name="unstash" size={13} />
         </button>
       </div>
       <div className="commit-files">
