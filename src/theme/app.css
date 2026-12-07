@@ -830,7 +830,7 @@ button.sb-item:hover {
   z-index: 60;
   min-width: 210px;
   max-width: 360px;
-  /* Long lists, like a MonoBehaviour's event methods, scroll inside the window. */
+  /* Long lists, like a MonoBehaviour's event methods or the git log's branches, scroll inside the window. */
   max-height: calc(100vh - 16px);
   overflow-y: auto;
   padding: 4px;

@@ -1681,12 +1681,6 @@
   accent-color: var(--accent);
   margin: 0;
 }
-/* Long menus, like the log's list of branches, scroll. */
-.ctxmenu {
-  max-height: calc(100vh - 16px);
-  overflow-y: auto;
-}
-
 /* ---- Bottom panel: terminals, run output, tests, debugger ---- */
 .bottom-panel {
   position: relative;
