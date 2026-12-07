@@ -12,6 +12,7 @@ import { BreakpointEditor } from './components/BreakpointEditor'
 import { ContextMenu, Toasts } from './components/Overlays'
 import { SettingsDialog } from './components/Settings'
 import { Welcome } from './components/Welcome'
+import { GitDialogs } from './components/GitView'
 import { loadPlugins } from './plugins/host'
 import { stopAllServers } from './lsp/servers'
 import claudePlugin from './plugins/claude'
@@ -126,6 +127,7 @@ export default function App() {
       <UsagesPopup />
       <BreakpointEditor />
       <SettingsDialog />
+      <GitDialogs />
       <ContextMenu />
       <Toasts />
     </div>

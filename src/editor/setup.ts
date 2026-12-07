@@ -42,6 +42,7 @@ import { actionsFor, codeLens, lensPath } from './codeLens'
 import { blockFolding } from './folding'
 import { changeGutter, loadGitBase } from '../git/gutter'
 import { blameExtension } from '../git/blame'
+import { editorHistoryItems } from '../git/history'
 import { breakpointExtension, showBreakpoints } from '../debug/breakpoints'
 import { debugHover, watchMenuItems } from '../debug/session'
 import { refreshTerminalFonts } from '../terminal/terminals'
@@ -136,6 +137,7 @@ function contextMenu(view: EditorView, path: string, event: MouseEvent) {
       }
     }
   }
+  items.push(...editorHistoryItems(view, path))
   useStore.getState().openMenu(event.clientX, event.clientY, items)
 }
 

@@ -1,11 +1,11 @@
 import { create } from 'zustand'
 
 /**
- * The bottom panel under the editor: terminals, program output, tests and the debugger, a Replace in Files preview,
- * and a Voxear project's Profiler and engine log.
+ * The bottom panel under the editor: terminals, program output, tests, the debugger and git, a Replace in Files
+ * preview, and a Voxear project's Profiler and engine log.
  */
 
-export type PanelView = 'terminal' | 'run' | 'tests' | 'debug' | 'replace' | 'profiler' | 'enginelog'
+export type PanelView = 'terminal' | 'run' | 'tests' | 'debug' | 'git' | 'replace' | 'profiler' | 'enginelog'
 
 const HEIGHT_KEY = 'whisk.panelHeight'
 

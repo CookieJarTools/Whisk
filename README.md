@@ -85,6 +85,8 @@ EOF
 
 **Git.** Marks in the gutter show what changed since the last commit; click one to see what was there or roll it back. Turn on blame to see who changed each line. The **Commit** view lists your changes with a checkbox each, so you can commit just some of them, then push. Pull, push and switching branches are on the branch in the status bar.
 
+**Git history and stashes.** The **Git** tab under the editor (Alt+9) has the log, with a graph of your branches and their labels. Filter it by message, hash or branch, pick a commit to see the files it changed, and click one for its diff. Right-click a commit to copy its hash, check it out, start a branch there, cherry-pick it or revert it. Right-click a file in the editor or the explorer for its history, or for the history of just the lines you've selected. **Stash changes** in the branch menu or the Commit view sets your changes aside, and **Unstash changes** lists your stashes to look at, apply, pop or drop.
+
 **Terminal.** A real terminal under the editor (Alt+F12), with as many tabs as you like.
 
 **Run, test and debug.** Run your app, run your tests as a tree of results, and debug with breakpoints, variables and the call stack. [More below](#run-test-and-debug).
@@ -202,6 +204,7 @@ These are the defaults in the Whisk keymap. Change any of them in **Settings ›
 | Ctrl+\ | Move the tab to the other side (split) |
 | Alt+F12 or Ctrl+` | Terminal |
 | Ctrl+K / Ctrl+Shift+K | Commit / push |
+| Alt+9 | Git log, histories and stashes |
 | Shift+F10 / Shift+F9 / Ctrl+F2 | Run / debug / stop |
 | Ctrl+F8 | Toggle breakpoint |
 | Ctrl+Shift+F8 | Edit the breakpoint on this line |

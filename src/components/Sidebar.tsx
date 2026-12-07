@@ -9,6 +9,7 @@ import { Icon, type IconName } from './Icon'
 import { CommitPanel } from './CommitPanel'
 import { useGit } from '../git/store'
 import { repoRelative } from '../git/git'
+import { explorerHistoryItems } from '../git/history'
 import { shortcutLabel } from '../keymap/keymap'
 
 const INDENT = 14
@@ -318,6 +319,7 @@ function FileTree({ root }: { root: string }) {
           ]
         : []),
       { type: 'divider' },
+      ...(row ? explorerHistoryItems(path, row.entry.is_dir) : []),
       { label: 'Copy path', onSelect: () => void ipc.copyText(path) },
       ...(row ? [{ label: 'Copy relative path', onSelect: () => void ipc.copyText(relativePath(root, path)) }] : []),
       { label: reveal, onSelect: () => void ipc.revealPath(path).catch((err) => useStore.getState().toast(String(err), 'error')) }
