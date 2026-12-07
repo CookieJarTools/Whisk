@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { ipc } from '../lib/ipc'
 import { baseName, samePath } from '../lib/paths'
 import { isMarkdown } from '../lib/languages'
+import { forgetAllDisk, forgetDisk, rememberDisk } from '../editor/diskState'
 
 /** Tabs of Search Everywhere, plus the single-purpose popups that share its window. */
 export type SearchMode = 'all' | 'types' | 'files' | 'symbols' | 'actions' | 'text' | 'structure' | 'line' | 'recent'
@@ -203,11 +204,13 @@ export const useStore = create<State>((set, get) => ({
     const recent = [path, ...get().recent.filter((p) => !samePath(p, path)).map(withoutLongPathPrefix)].slice(0, 8)
     saveJson(RECENT_KEY, recent)
     saveJson(ROOT_KEY, path)
+    forgetAllDisk()
     set({ root: path, recent, expanded: { [path]: true }, tabs: [], active: null, paneActive: [null, null], focusedPane: 0, dirty: {}, cursor: null })
   },
 
   closeFolder() {
     saveJson(ROOT_KEY, null)
+    forgetAllDisk()
     set({ root: null, tabs: [], active: null, paneActive: [null, null], focusedPane: 0, dirty: {}, cursor: null })
   },
 
@@ -222,7 +225,9 @@ export const useStore = create<State>((set, get) => ({
       return true
     }
     try {
-      const text = await ipc.readText(path)
+      const file = await ipc.readFile(path)
+      const text = file.text
+      rememberDisk(path, file)
       set((s) => {
         const tab: Tab = { path, name: baseName(path), initialText: text, pane: s.focusedPane }
         const paneActive: [string | null, string | null] = [...s.paneActive]
@@ -242,6 +247,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   closeTab(path) {
+    if (get().tabs.some((t) => t.path === path && !t.diff)) forgetDisk(path)
     set((s) => {
       const tab = s.tabs.find((t) => t.path === path)
       const paneActive: [string | null, string | null] = [...s.paneActive]

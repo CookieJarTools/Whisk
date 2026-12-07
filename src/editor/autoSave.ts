@@ -1,6 +1,7 @@
 import { useStore } from '../store/store'
 import { useSettings } from '../store/settings'
 import { saveFile } from './actions'
+import { conflictOf } from './diskState'
 
 /**
  * Rider-style auto save: unsaved files are written when Whisk loses focus
@@ -8,10 +9,11 @@ import { saveFile } from './actions'
  * are settings, on by default as in Rider.
  */
 
+/** Saves every file with unsaved changes, except one that changed or went on disk: that waits for the user. */
 export async function saveAllDirty() {
   const { dirty } = useStore.getState()
   for (const [path, isDirty] of Object.entries(dirty)) {
-    if (isDirty) await saveFile(path)
+    if (isDirty && !conflictOf(path)) await saveFile(path)
   }
 }
 

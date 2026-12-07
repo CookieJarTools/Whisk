@@ -51,6 +51,21 @@ const files: Record<string, string> = {
   [at('tools.py')]: 'def main():\n    for i in range(3):\n        print(i)\n\n\nif __name__ == "__main__":\n    main()\n'
 }
 
+/** A file's version for the stand-in: its length and a hash of its text. */
+function versionOf(path: string) {
+  let hash = 0
+  for (const ch of files[path] ?? '') hash = (Math.imul(hash, 31) + ch.charCodeAt(0)) | 0
+  const hex = (hash >>> 0).toString(16)
+  return { stamp: `${(files[path] ?? '').length}:${hex}`, hash: hex }
+}
+
+/** For trying the preview by hand: another program changing or deleting a file, as `whiskDisk.write(path, text)`. */
+;(window as unknown as { whiskDisk: object }).whiskDisk = {
+  files,
+  write: (path: string, text: string) => void (files[path] = text),
+  remove: (path: string) => void delete files[path]
+}
+
 function listDir(path: string) {
   const prefix = path.endsWith(SEP) ? path : path + SEP
   return Object.keys(files)
@@ -62,6 +77,17 @@ const handlers: Record<string, (args: any) => unknown> = {
   list_dir: (a) => listDir(a.path),
   read_text: (a) => files[a.path] ?? '',
   write_text: (a) => void (files[a.path] = a.content),
+  read_file: (a) => {
+    if (files[a.path] === undefined) throw `Can't open ${a.path}: not found`
+    return { text: files[a.path], bom: false, version: versionOf(a.path) }
+  },
+  write_file: (a) => {
+    if (a.expected !== null && files[a.path] === undefined) throw { kind: 'deleted', message: `${a.path} was deleted on disk` }
+    if (a.expected !== null && versionOf(a.path).hash !== a.expected) throw { kind: 'changed', message: `${a.path} changed on disk since Whisk read it` }
+    files[a.path] = a.content
+    return versionOf(a.path)
+  },
+  disk_stamps: (a) => a.paths.map((p: string) => (files[p] === undefined ? null : versionOf(p).stamp)),
   path_state: (a) => (files[a.path] !== undefined || a.path === ROOT || Object.keys(files).some((f) => f.startsWith(a.path + SEP)) ? 'used' : 'missing'),
   list_files: () => Object.keys(files),
   find_type_definitions: () => [],

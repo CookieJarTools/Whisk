@@ -28,6 +28,7 @@ const PATHS = {
   /** The Whisk logo: the app icon's balloon of wires and handle, at 24px. */
   logo: 'M9.7 14.3C6 10.7 14.1 2.6 18.4 5.6C21.4 9.9 13.3 18 9.7 14.3ZM9.7 14.3C8.3 10.4 15 4.3 18.4 5.6M9.7 14.3C13.6 15.7 19.7 9 18.4 5.6M9.2 14.8L4.9 19.1',
   download: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14',
+  alert: 'M12 4l9 16H3zM12 10v4M12 17h.01',
   split: 'M4 5h16v14H4zM12 5v14',
   diff: 'M7 4v10M3 9h8M13 17h8M17 4l-4 4 4 4',
   branch: 'M6 4v12M6 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 8c0 5-12 3-12 8',

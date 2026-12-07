@@ -26,6 +26,7 @@ import { onFileSaved } from './editor/actions'
 import { startUpdater } from './updates/updates'
 import { installSessionSaving, restoreSession } from './editor/session'
 import { installAutoSave } from './editor/autoSave'
+import { installDiskWatch } from './editor/diskWatch'
 import { installGit } from './git/store'
 import { installOpenArgs } from './lib/openArgs'
 import { installUnity } from './unity/unity'
@@ -68,6 +69,7 @@ export default function App() {
     startUpdater()
     installSessionSaving()
     installAutoSave()
+    installDiskWatch()
     installGit()
     installRun()
     installTests()

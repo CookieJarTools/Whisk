@@ -96,11 +96,34 @@ export interface UpdateInfo {
   date: string | null
 }
 
+/** Which version of a file an editor holds: `stamp` (size and time) for a cheap look, `hash` of its bytes to be sure. */
+export interface DiskVersion {
+  stamp: string
+  hash: string
+}
+
+export interface OpenedFile {
+  text: string
+  bom: boolean
+  version: DiskVersion
+}
+
+/** Why `writeFile` saved nothing. */
+export interface SaveRefused {
+  kind: 'changed' | 'deleted' | 'failed'
+  message: string
+}
+
 /** Typed wrappers over the Rust commands in src-tauri/src. */
 export const ipc = {
   listDir: (path: string) => invoke<DirEntry[]>('list_dir', { path }),
   readText: (path: string) => invoke<string>('read_text', { path }),
   writeText: (path: string, content: string) => invoke<void>('write_text', { path, content }),
+  /** For editors: the text without a byte-order mark, whether it had one, and which version of the file it is. */
+  readFile: (path: string) => invoke<OpenedFile>('read_file', { path }),
+  /** Saves an editor's text; with `expected`, only if the file on disk is still that version (else a SaveRefused). */
+  writeFile: (path: string, content: string, bom: boolean, expected: string | null) => invoke<DiskVersion>('write_file', { path, content, bom, expected }),
+  diskStamps: (paths: string[]) => invoke<(string | null)[]>('disk_stamps', { paths }),
   createDir: (path: string) => invoke<void>('create_dir', { path }),
   pathState: (path: string) => invoke<'missing' | 'empty' | 'used'>('path_state', { path }),
   listFiles: (root: string) => invoke<string[]>('list_files', { root }),

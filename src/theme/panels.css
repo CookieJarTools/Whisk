@@ -2157,6 +2157,17 @@
   height: 24px;
   white-space: nowrap;
 }
+.disk-banner {
+  background: var(--warn-dim);
+  border-bottom-color: color-mix(in srgb, var(--warn) 35%, transparent);
+}
+.disk-banner > svg {
+  color: var(--warn);
+}
+.disk-banner b {
+  color: var(--text);
+  font-weight: 600;
+}
 
 /* ---- Voxear: Profiler and engine log ---- */
 .prof-view,
