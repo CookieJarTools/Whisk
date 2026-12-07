@@ -40,6 +40,7 @@ import { editorTheme } from './theme'
 import { braceFlavor, scopeField, symbolsAt, symbolForActions } from './scopes'
 import { scopeRails } from './scopeRails'
 import { actionsFor, codeLens, lensPath } from './codeLens'
+import { assetHints } from '../assetUsages/hints'
 import { blockFolding } from './folding'
 import { eventMethods } from './eventMethodsExtension'
 import { changeGutter, loadGitBase } from '../git/gutter'
@@ -76,7 +77,7 @@ function prefExtensions(settings: Settings, braces: BraceFlavor, markdown: boole
   return [
     settings.wordWrap || markdown ? EditorView.lineWrapping : [],
     settings.scopeRails && braces !== 'none' ? scopeRails : [],
-    settings.codeLens ? codeLens : [],
+    settings.codeLens ? [codeLens, assetHints] : [],
     settings.stickyHeader && braces !== 'none' ? stickyHeader : []
   ]
 }

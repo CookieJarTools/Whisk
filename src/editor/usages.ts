@@ -9,6 +9,7 @@ import { lensPath } from './codeLens'
 import { jumpTo } from './navigation'
 import { scopeField } from './scopes'
 import { getView } from './views'
+import { assetUsageRows, type Declared } from '../assetUsages/find'
 
 /**
  * Rider's "go to declaration or usages": on a usage, jump to where it's
@@ -107,6 +108,7 @@ async function showOrJump(view: EditorView, title: string, items: Usage[], from:
   }
   if (items.length === 1) {
     const only = items[0]
+    if (only.open) return only.open()
     await jumpTo(only.path, only.line, only.col, only.len)
     return
   }
@@ -128,6 +130,12 @@ async function lspDefinitions(view: EditorView): Promise<{ locations: Location[]
   const self = normalizeUri(plugin.uri)
   const onDeclaration = locations.some((l) => normalizeUri(l.uri) === self && contains(l.range, position))
   return { locations, onDeclaration }
+}
+
+/** Where the language server says the symbol under the cursor is declared. */
+async function declaredAt(view: EditorView): Promise<Declared | null> {
+  const first = (await lspDefinitions(view).catch(() => null))?.locations[0]
+  return first ? { path: uriToPath(first.uri), line: first.range.start.line + 1 } : null
 }
 
 async function lspUsages(view: EditorView): Promise<Usage[]> {
@@ -203,8 +211,10 @@ export async function showUsagesOf(view: EditorView): Promise<void> {
   const word = wordAtCursor(view)
   if (!word) return
   const withServer = !!LSPPlugin.get(view)
+  // Scenes, prefabs and assets that use a script, its fields or its methods, in Unity and Voxear projects.
+  const assets = assetUsageRows(view, word.name, () => declaredAt(view)).catch(() => [])
   const items = withServer ? await lspUsages(view).catch(() => null) : null
-  if (items) return showOrJump(view, `Usages of ${word.name}`, items, word.from, false)
+  if (items) return showOrJump(view, `Usages of ${word.name}`, [...items, ...(await assets)], word.from, false)
   const found = await textUsages(view, word.name)
-  return showOrJump(view, `Usages of ${word.name}`, found, word.from, true)
+  return showOrJump(view, `Usages of ${word.name}`, [...found, ...(await assets)], word.from, true)
 }

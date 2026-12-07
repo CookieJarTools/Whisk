@@ -135,6 +135,65 @@ export interface VoxearEngine {
   version: string | null
 }
 
+/** The C# types to look up asset usages for, as declared in one file. */
+export interface AssetUsagesQuery {
+  root: string
+  engine: 'unity' | 'voxear'
+  path: string
+  types: { name: string; fullName: string; bases: string[] }[]
+  /** Look for changed files first, even if the index looked a moment ago. */
+  refresh: boolean
+}
+
+/** A value an asset gives a serialized field; `line` is where, in the asset. */
+export interface AssetField {
+  name: string
+  value: string
+  line: number
+}
+
+/** An object in a scene, prefab or asset that uses a script. */
+export interface AssetUsage {
+  path: string
+  line: number
+  kind: 'scene' | 'prefab' | 'asset'
+  /** Where the object is, e.g. `Level/Enemies/Grunt`. */
+  object: string
+  /** `component`: the type itself; `instance`: a prefab instance changing its fields; `derived`: a class deriving from it, named in `script`. */
+  how: 'component' | 'instance' | 'derived'
+  script: string
+  fields: AssetField[]
+  /** The asset file's size. */
+  bytes: number
+}
+
+/** A UnityEvent calling one of the type's methods. */
+export interface AssetEventUsage {
+  method: string
+  path: string
+  line: number
+  kind: 'scene' | 'prefab' | 'asset'
+  object: string
+  bytes: number
+}
+
+export interface TypeAssetUsages {
+  name: string
+  /** Derives from a script base class, or is used, so “not used” is worth saying. */
+  script: boolean
+  usages: AssetUsage[]
+  events: AssetEventUsage[]
+}
+
+export interface AssetUsagesAnswer {
+  types: TypeAssetUsages[]
+  files: number
+  /** Unity scenes and prefabs skipped for being binary. */
+  binary: number
+  serialization: 'text' | 'mixed' | 'binary'
+  scanMs: number
+}
+
 export interface UpdateInfo {
   version: string
   currentVersion: string
@@ -215,6 +274,8 @@ export const ipc = {
   replaceInFiles: (options: SearchOptions, replacement: string, files: ReplaceChoice[]) =>
     invoke<ReplaceDone[]>('replace_in_files', { options, replacement, files }),
   indexSymbols: (root: string) => invoke<IndexedSymbol[]>('index_symbols', { root }),
+  /** Where a Unity or Voxear project's scenes, prefabs and assets use the types (src-tauri/src/asset_usages). */
+  assetUsages: (query: AssetUsagesQuery) => invoke<AssetUsagesAnswer>('asset_usages', { query }),
   listReleases: () => invoke<Release[]>('list_releases'),
   checkUpdate: (tag?: string) => invoke<UpdateInfo | null>('check_update', { tag: tag ?? null }),
   downloadUpdate: () => invoke<void>('download_update'),

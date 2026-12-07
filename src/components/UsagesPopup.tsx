@@ -13,6 +13,8 @@ export interface Usage {
   col: number
   len: number
   text: string
+  /** Opens it some other way than in the editor, such as a scene too big to open. */
+  open?: () => void
 }
 
 interface PopupState {
@@ -22,6 +24,8 @@ interface PopupState {
   items: Usage[]
   /** Found by text search rather than a language server, so comments and strings can show up. */
   approximate: boolean
+  /** Said in the header, such as which files weren't searched. */
+  note?: string
   returnFocus: () => void
 }
 
@@ -77,7 +81,8 @@ export function UsagesPopup() {
   const open = (u: Usage | undefined) => {
     if (!u) return
     close(false)
-    void jumpTo(u.path, u.line, u.col, u.len)
+    if (u.open) u.open()
+    else void jumpTo(u.path, u.line, u.col, u.len)
   }
   const left = Math.max(8, Math.min(popup.x, window.innerWidth - WIDTH - 8))
   const top = popup.y + MAX_HEIGHT > window.innerHeight - 8 ? Math.max(8, popup.y - MAX_HEIGHT - 28) : popup.y
@@ -113,6 +118,7 @@ export function UsagesPopup() {
               text matches
             </span>
           )}
+          {popup.note && <span className="usages-note">{popup.note}</span>}
           <button className="icon-btn" title="Close (Esc)" onClick={() => close()}>
             <Icon name="close" size={13} />
           </button>

@@ -106,6 +106,7 @@ Open a Unity project in Whisk and click **Set up Unity** in the bar that appears
 - Scripts know Unity's messages. Between a MonoBehaviour's methods, start typing one (`Upd`, say) and Whisk suggests `Update`, says when Unity calls it and writes the whole method. Alt+Enter on the class, **Generate event method…**, lists the ones it doesn't have yet. ScriptableObjects, editors, editor windows, asset postprocessors, UI components and StateMachineBehaviours get theirs too, and so do your own base classes in between.
 - A small **U** in the gutter marks the methods Unity calls, so they're not mistaken for unused code. Hover it to see when Unity calls them.
 - Microsoft's [Unity analyzers](https://github.com/microsoft/Microsoft.Unity.Analyzers) check your scripts as you type: an empty `Update`, comparing tags with `==` and the like.
+- Above each script's class, Whisk says where the project's scenes, prefabs and assets use it (**Used in 3 scenes, 5 prefabs**), and after each serialized field, the value they give it. Click either for the list, with each object's place in its scene or prefab. Find Usages lists them too, and a method that a UnityEvent calls says where. Whisk reads assets saved as text, Unity's default; if the project saves them as binary, set **Asset Serialization** to **Force Text** in **Project Settings › Editor**.
 - To debug, pick **Unity Editor** in the box at the top and press the bug button while the project is open in Unity. Whisk switches Unity to Debug mode for the session and attaches. Set breakpoints, press Play, and Whisk stops on them. Stop detaches and leaves Unity running.
 
 Set-up adds a small package to the project (`Packages/com.cookiejar.ide.whisk`). Commit it and your team gets the same set-up. Unity's script editor choice is per computer, so each person picks Whisk once: the bar in Whisk does it for them, or **Preferences › External Tools** in Unity.
@@ -131,6 +132,8 @@ While a game or the editor runs, the status bar says so, and two tabs appear in 
 Scripts know Voxear's events too. In a Behaviour, a system, an editor window or side bar item, a drawer or inspector, or block rules, completion offers the events the base class has, with the right signature and `override`, and Alt+Enter on the class, **Generate event method…**, lists the ones not written yet. A small **V** in the gutter marks the methods Voxear calls.
 
 **⏱ Time it** above each method and function, in C# and in the engine's Rust, adds a temporary profiler scope to it, so it gets a row of its own in the Profiler; click it again to take it out. **Voxear: Remove temporary profiler scopes** takes them all out before you commit.
+
+Above each script's class, Whisk says which scenes, prefabs and assets use it, and after each field, the values they give it. Click either for the list. Find Usages lists them too.
 
 **GPU capture** in the Profiler captures a frame in RenderDoc and opens it: the running game's next frame when it was started with **Play with RenderDoc**, or else a frame Whisk renders on its own. It needs [RenderDoc](https://renderdoc.org) installed.
 

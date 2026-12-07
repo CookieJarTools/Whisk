@@ -1,4 +1,5 @@
 mod appimage;
+mod asset_usages;
 mod claude_code;
 mod fs;
 mod git;
@@ -36,6 +37,7 @@ pub fn run() {
         .manage(pty::PtyState::default())
         .manage(voxear::VoxearState::default())
         .manage(claude_code::ClaudeCodeState::default())
+        .manage(asset_usages::AssetUsagesState::default())
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
             fs::read_text,
@@ -54,6 +56,7 @@ pub fn run() {
             search::replace_preview,
             search::replace_in_files,
             search::index_symbols,
+            asset_usages::asset_usages,
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,

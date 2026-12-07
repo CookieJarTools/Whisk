@@ -140,6 +140,43 @@ function removeTree(path: string) {
   for (const d of [...dirs].filter((f) => isUnder(f, path))) dirs.delete(d)
 }
 
+// Asset usages: Player (or Voxear's Spinner) is on an object in a scene and in a prefab, which set its speed.
+const STAND_IN_USES: Record<string, { field: string; values: [string, string] }> = {
+  Player: { field: 'speed', values: ['4', '6.5'] },
+  Spinner: { field: 'degreesPerSecond', values: ['90', '45'] }
+}
+
+function assetUsages(query: { root: string; engine: string; types: { name: string; bases: string[] }[] }) {
+  const unity = query.engine === 'unity'
+  const scene = [query.root, ...(unity ? ['Assets', 'Scenes', 'Level.unity'] : ['Scenes', 'Night.scene'])].join(SEP)
+  const prefab = [query.root, ...(unity ? ['Assets', 'Prefabs', 'Hero.prefab'] : ['Prefabs', 'Lamp.prefab'])].join(SEP)
+  return {
+    types: query.types.map(({ name, bases }) => {
+      const uses = STAND_IN_USES[name]
+      const usage = (path: string, kind: string, object: string, value: string, line: number) => ({
+        path,
+        line,
+        kind,
+        object,
+        how: 'component',
+        script: name,
+        bytes: 2048,
+        fields: [{ name: uses.field, value, line: line + 3 }]
+      })
+      return {
+        name,
+        script: !!uses || bases.some((b) => /^(MonoBehaviour|ScriptableObject|Behaviour)$/.test(b)),
+        usages: uses ? [usage(scene, 'scene', `World/Spawn/${name}`, uses.values[0], 120), usage(prefab, 'prefab', 'Hero', uses.values[1], 36)] : [],
+        events: name === 'Player' ? [{ method: 'TakeDamage', path: scene, line: 164, kind: 'scene', object: 'World/Spikes', bytes: 2048 }] : []
+      }
+    }),
+    files: 12,
+    binary: 0,
+    serialization: 'text',
+    scanMs: 3
+  }
+}
+
 const handlers: Record<string, (args: any) => unknown> = {
   list_dir: (a) => listDir(a.path),
   read_text: (a) => files[a.path] ?? '',
@@ -200,6 +237,7 @@ const handlers: Record<string, (args: any) => unknown> = {
       return { path: c.path, replaced: c.picked.length, leftOut: null }
     }),
   index_symbols: () => [],
+  asset_usages: (a) => assetUsages(a.query),
   which_program: () => null,
   plugins_dir: () => 'C:/Users/preview/.whisk/plugins',
   startup_args: () => ({ folder: null, files: [] }),

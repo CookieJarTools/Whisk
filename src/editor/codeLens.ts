@@ -18,15 +18,27 @@ export function actionsFor(state: EditorState, symbol: CodeSymbol, kinds = DEFAU
   let match: SymbolMatch | null = null
   return getSymbolActions().filter((a) => {
     if (!(a.kinds ?? kinds).includes(symbol.kind)) return false
-    if (!a.when) return true
-    match ??= {
-      name: symbol.name,
-      kind: symbol.kind,
-      path: state.facet(lensPath),
-      declaration: state.sliceDoc(symbol.from, state.doc.line(symbol.headerLine).to)
-    }
-    return a.when(match)
+    if (!a.when && !a.labelFor) return true
+    match ??= matchFor(state, symbol)
+    return (!a.when || a.when(match)) && (!a.labelFor || a.labelFor(match) !== null)
   })
+}
+
+function matchFor(state: EditorState, symbol: CodeSymbol): SymbolMatch {
+  const containers: string[] = []
+  for (let p = symbol.parent; p; p = p.parent) containers.unshift(p.name)
+  return {
+    name: symbol.name,
+    kind: symbol.kind,
+    path: state.facet(lensPath),
+    declaration: state.sliceDoc(symbol.from, state.doc.line(symbol.headerLine).to),
+    containers
+  }
+}
+
+/** An action's label on a declaration: its own, or what its `labelFor` says now. */
+export function labelOf(state: EditorState, symbol: CodeSymbol, action: SymbolAction): string {
+  return action.labelFor?.(matchFor(state, symbol)) ?? action.label
 }
 
 class LensWidget extends WidgetType {
@@ -39,7 +51,7 @@ class LensWidget extends WidgetType {
   }
 
   eq(other: LensWidget) {
-    return other.indent === this.indent && other.actionIds.join() === this.actionIds.join()
+    return other.indent === this.indent && other.actionIds.join() === this.actionIds.join() && other.labels.join() === this.labels.join()
   }
 
   toDOM(view: EditorView) {
@@ -103,7 +115,7 @@ function buildLenses(state: EditorState): DecorationSet {
     const widget = new LensWidget(
       indentOf(line.text, state.tabSize),
       actions.map((a) => a.id),
-      actions.map((a) => a.label)
+      actions.map((a) => labelOf(state, symbol, a))
     )
     ranges.push(Decoration.widget({ widget, block: true, side: -1 }).range(line.from))
   }
