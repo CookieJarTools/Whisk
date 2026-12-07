@@ -8,10 +8,13 @@ import { useTerminals } from '../terminal/terminals'
 import { startDebugging, useDebug } from '../debug/session'
 import { Icon } from './Icon'
 
-/** A command as the menu shows it: a program named by its whole path, as an engine's is, by its name alone. */
+/**
+ * A command as the menu shows it: a program named by its whole path, as an engine's is, by its name alone.
+ * PowerShell's `&` in front of a quoted program is left out too.
+ */
 export function shortCommand(command: string): string {
-  const program = /^"([^"]*)"|^\S+/.exec(command)
-  const path = program?.[1] ?? program?.[0] ?? ''
+  const program = /^(?:& )?(?:"([^"]*)"|(\S+))/.exec(command)
+  const path = program?.[1] ?? program?.[2] ?? ''
   if (!/^(?:[A-Za-z]:)?[\\/]/.test(path)) return command
   return path.split(/[\\/]/).pop() + command.slice(program![0].length)
 }

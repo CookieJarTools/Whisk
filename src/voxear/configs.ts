@@ -1,4 +1,5 @@
 import type { VoxearEngine } from '../lib/ipc'
+import { isWindows } from '../lib/platform'
 import type { RunConfig } from '../run/configs'
 
 /**
@@ -9,14 +10,19 @@ import type { RunConfig } from '../run/configs'
 
 const quote = (s: string) => (/[\s"']/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s)
 
-/** `cwd` is the project folder relative to the folder open in Whisk, when they differ (a sample in the engine's checkout). */
-export function voxearConfigs(engine: VoxearEngine | null, cwd?: string): RunConfig[] {
+/**
+ * `cwd` is the project folder relative to the folder open in Whisk, when they differ (a sample in the engine's
+ * checkout). The commands are for the Run panel's shell, which is PowerShell on Windows: a quoted program there is
+ * only a string until `&` runs it.
+ */
+export function voxearConfigs(engine: VoxearEngine | null, cwd?: string, windows = isWindows): RunConfig[] {
   const vox = engine?.vox ?? 'vox'
+  const program = quote(vox) === vox || !windows ? quote(vox) : `& ${quote(vox)}`
   const env = engine?.home ? { VOXEAR_HOME: engine.home } : undefined
   const config = (id: string, name: string, args: string[], type: string, runs = true): RunConfig => ({
     id: `voxear:${id}`,
     name,
-    command: runs ? [quote(vox), ...args].join(' ') : '',
+    command: runs ? [program, ...args].join(' ') : '',
     ...(cwd ? { cwd } : {}),
     ...(env ? { env } : {}),
     debug: { type, program: vox, args },

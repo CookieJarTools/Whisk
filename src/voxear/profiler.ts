@@ -6,7 +6,7 @@ import { usePanel } from '../store/panel'
 import { useStore } from '../store/store'
 import { openTerminal } from '../terminal/terminals'
 import { parseSaved, type ProfileFrame, type SavedProfile } from './summary'
-import { call, isFailure, liveSource, useVoxear, voxCommand, type LinkName } from './voxear'
+import { call, isFailure, liveSource, shellQuote, useVoxear, voxCommand, type LinkName } from './voxear'
 import { pausedProgram, pausedText } from './paused'
 
 /**
@@ -106,7 +106,7 @@ export async function saveProfile() {
   const project = useVoxear.getState().project
   if (!project || !frames.length) return toast('There are no frames to save yet.')
   const saved: SavedProfile = { voxear_profile: 1, source: reading?.toLowerCase() ?? 'file', project: project.name, frames }
-  const path = joinPath(joinPath(project.root, '.voxear'), joinPath('Profiles', `${stamp()} ${reading ?? baseName(file?.path ?? 'Profile').replace(/\.json$/, '')}.json`))
+  const path = joinPath(joinPath(joinPath(project.root, '.voxear'), 'Profiles'), `${stamp()} ${reading ?? baseName(file?.path ?? 'Profile').replace(/\.json$/, '')}.json`)
   await ipc.writeText(path, JSON.stringify(saved))
   toast(`Saved ${frames.length} frames to ${PROFILES_FOLDER}/${baseName(path)}.`, 'success')
 }
@@ -134,8 +134,6 @@ export async function savedProfiles(): Promise<{ name: string; path: string }[]>
     .sort((a, b) => (a.name === RENDER_PROFILE ? -1 : b.name === RENDER_PROFILE ? 1 : b.name.localeCompare(a.name)))
     .map((e) => ({ name: e.name, path: e.path }))
 }
-
-const quote = (s: string) => (/[\s"']/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s)
 
 function needEngine(): boolean {
   if (useVoxear.getState().engine) return true
@@ -168,7 +166,7 @@ export async function profileRender(frames = 300) {
 async function openCapture(path: string) {
   try {
     const qrenderdoc = await ipc.which('qrenderdoc')
-    if (qrenderdoc) void runCommand(`${quote(qrenderdoc)} ${quote(path)}`, () => {})
+    if (qrenderdoc) void runCommand(`${shellQuote(qrenderdoc)} ${shellQuote(path)}`, () => {})
     else await ipc.openPath(path)
     toast(`Captured ${baseName(path)}, in .voxear/Captures. It opens in RenderDoc.`, 'success')
   } catch {

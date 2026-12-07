@@ -51,13 +51,17 @@ export function engineEnv(engine: VoxearEngine | null): Record<string, string> {
   return engine?.home ? { VOXEAR_HOME: engine.home } : {}
 }
 
-const quote = (s: string) => (/[\s"'$]/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s)
+/** Quotes for the shell `runCommand` uses: cmd on Windows, where a path can't hold a quote, and sh elsewhere. */
+export function shellQuote(s: string, windows = isWindows): string {
+  if (windows) return /[\s&|<>^()"]/.test(s) ? `"${s}"` : s
+  return /[^\w@%+=:,./-]/.test(s) ? `'${s.replace(/'/g, `'\\''`)}'` : s
+}
 
-/** The engine's command line for `args`, for the shell, with VOXEAR_HOME set in front for an install. */
-export function voxCommand(engine: VoxearEngine, args: string[]): string {
-  const line = [quote(engine.vox), ...args.map(quote)].join(' ')
+/** The engine's command line for `args`, for `runCommand`, with VOXEAR_HOME set in front for an install. */
+export function voxCommand(engine: VoxearEngine, args: string[], windows = isWindows): string {
+  const line = [engine.vox, ...args].map((s) => shellQuote(s, windows)).join(' ')
   if (!engine.home) return line
-  return isWindows ? `$env:VOXEAR_HOME=${quote(engine.home)}; & ${line}` : `VOXEAR_HOME=${quote(engine.home)} ${line}`
+  return windows ? `set "VOXEAR_HOME=${engine.home}" && ${line}` : `VOXEAR_HOME=${shellQuote(engine.home, false)} ${line}`
 }
 
 export const isFailure = (e: unknown): e is VoxearFailure => !!e && typeof e === 'object' && 'kind' in e && 'message' in e

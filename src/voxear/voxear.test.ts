@@ -5,6 +5,7 @@ import { parseSaved, summarize, treeOrder, windowOf, type ProfileFrame } from '.
 import { MARKER, removeScopes, scopeName, toggleScope } from './scopes'
 import { lineSource, shownLines, type LogLine } from './log'
 import { shortCommand } from '../components/RunWidget'
+import { shellQuote, voxCommand } from './voxear'
 
 /** A frame as the engine sends it: samples in tree order with their depth. */
 function frame(n: number, update: number, extra: Partial<ProfileFrame> = {}): ProfileFrame {
@@ -48,6 +49,23 @@ describe('voxear projects', () => {
     expect(shortCommand(configs[0].command)).toBe('vox run .')
     expect(shortCommand('/run/media/x/target/release/vox editor .')).toBe('vox editor .')
     expect(shortCommand('npm run dev')).toBe('npm run dev')
+  })
+
+  it('runs a quoted engine with & in the Run panel’s PowerShell on Windows', () => {
+    const installed = { vox: 'C:\\Users\\Jo Bloggs\\AppData\\Local\\Voxear\\engines\\0.1.1\\bin\\vox.exe', home: 'C:\\Users\\Jo Bloggs\\AppData\\Local\\Voxear\\engines\\0.1.1', from: 'installed' as const, version: '0.1.1' }
+    const play = voxearConfigs(installed, undefined, true)[0]
+    expect(play.command).toBe(`& "${installed.vox}" run .`)
+    expect(shortCommand(play.command)).toBe('vox.exe run .')
+    expect(voxearConfigs({ ...installed, vox: 'C:\\Voxear\\vox.exe' }, undefined, true)[0].command).toBe('C:\\Voxear\\vox.exe run .')
+  })
+
+  it('builds the engine’s command lines for cmd on Windows and sh elsewhere', () => {
+    const windows = { vox: 'C:\\Users\\Jo Bloggs\\Voxear\\bin\\vox.exe', home: 'C:\\Users\\Jo Bloggs\\Voxear', from: 'installed' as const, version: '0.1.1' }
+    expect(voxCommand(windows, ['scripts', 'build', '.'], true)).toBe('set "VOXEAR_HOME=C:\\Users\\Jo Bloggs\\Voxear" && "C:\\Users\\Jo Bloggs\\Voxear\\bin\\vox.exe" scripts build .')
+    expect(voxCommand({ ...windows, home: null }, ['run', '.'], true)).toBe('"C:\\Users\\Jo Bloggs\\Voxear\\bin\\vox.exe" run .')
+    const linux = { vox: "/home/jo/it's mine/bin/vox", home: "/home/jo/it's mine", from: 'installed' as const, version: '0.1.1' }
+    expect(voxCommand(linux, ['render', '.', '--out', '.voxear/Captures/Capture.png'], false)).toBe(`VOXEAR_HOME='/home/jo/it'\\''s mine' '/home/jo/it'\\''s mine/bin/vox' render . --out .voxear/Captures/Capture.png`)
+    expect(shellQuote('$HOME/vox', false)).toBe("'$HOME/vox'")
   })
 })
 

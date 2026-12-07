@@ -353,8 +353,8 @@ const voxearNative: AdapterDef = {
       cwd: projectRoot(ctx),
       env: Object.entries(env).map(([k, v]) => `${k}=${v}`),
       stopOnEntry: false,
-      // .NET suspends threads with the first real-time signal; a script's null reference still stops as SIGSEGV.
-      preRunCommands: ['process handle -p true -s false -n false 34']
+      // On Linux .NET suspends threads with the first real-time signal; a script's null reference still stops as SIGSEGV.
+      ...(isWindows ? {} : { preRunCommands: ['process handle -p true -s false -n false 34'] })
     }
   }
 }
