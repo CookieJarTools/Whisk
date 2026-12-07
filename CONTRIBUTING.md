@@ -38,9 +38,11 @@ npm run tauri dev -- -- -- <folder> [file…]
 | `src/debug` | The Debug Adapter Protocol client, adapters, breakpoints and the debug session |
 | `src/unity` | Spotting Unity projects, installing the Unity package, finding the editor to debug |
 | `src/voxear` | Voxear projects: finding the engine, run configurations, the Profiler's frames and maths (`summary.ts`), the engine log, temporary profiler scopes, and the plugin that adds "⏱ Time it" |
+| `src/editor/eventMethods.ts` | Engine event methods (`Awake`, `Update`…) in Unity and Voxear scripts: completion, Alt+Enter's "Generate event method…" and the gutter mark. The lists are data, one file per engine: `src/unity/messages.ts` and `src/voxear/events.ts` |
 | `src-tauri/src/voxear.rs` | Finding a project's Voxear engine, and calls on a running editor's or game's link (the `.voxear/Editor` and `.voxear/Game` files) |
 | `unity/com.cookiejar.ide.whisk` | The Unity package Whisk installs into projects (C#, Cookie Jar house style) |
 | `scripts/build-unity-debugger.mjs` | Builds the bundled Unity debug adapter from a pinned commit; runs before every build (needs git and the .NET SDK, which local Linux builds can do without) |
+| `scripts/fetch-unity-analyzers.mjs` | Fetches Microsoft's Unity analyzers (a pinned NuGet package, checked against its hash) into the Unity package's `Analyzers~` folder; runs before every build, and a build without a network just leaves them out |
 | `src/lint` | Whisk's lint rules (`rules.ts`), their config and the project `.whisk/lint.json`, and merging with language-server errors |
 | `src/keymap` | Actions, keymap presets and the shortcut handler |
 | `src/plugins` | The plugin API and host, and the Claude plugin |

@@ -205,6 +205,29 @@ const chrome = EditorView.theme(
     '.cm-gutter-lint': {
       width: '12px'
     },
+    // "Called by Unity" beside the methods a game engine calls
+    '.cm-event-gutter .cm-gutterElement': {
+      display: 'flex',
+      alignItems: 'center',
+      padding: '0 2px'
+    },
+    '.cm-event-mark': {
+      width: '11px',
+      height: '11px',
+      boxSizing: 'border-box',
+      border: '1px solid var(--border-strong)',
+      borderRadius: '3px',
+      color: 'var(--text-faint)',
+      fontSize: '8px',
+      fontWeight: '600',
+      lineHeight: '9px',
+      textAlign: 'center',
+      userSelect: 'none'
+    },
+    '.cm-event-mark:hover': {
+      color: 'var(--accent-hover)',
+      borderColor: 'var(--accent-line)'
+    },
     // Code lens row above declarations, e.g. "✦ Ask Claude · + context"
     '.cm-lens': {
       fontSize: '10.5px',

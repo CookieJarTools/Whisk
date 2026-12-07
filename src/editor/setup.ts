@@ -33,6 +33,7 @@ import { countProblems, diagnosticsChanged, lintExtension } from '../lint/extens
 import { parameterInfo } from './signatureHelp'
 import { shortcutLabel } from '../keymap/keymap'
 import { languageFor, isMarkdown, type BraceFlavor } from '../lib/languages'
+import { extension } from '../lib/paths'
 import { useSettings, type Settings } from '../store/settings'
 import { useStore, type CursorInfo } from '../store/store'
 import { editorTheme } from './theme'
@@ -40,6 +41,7 @@ import { braceFlavor, scopeField, symbolsAt, symbolForActions } from './scopes'
 import { scopeRails } from './scopeRails'
 import { actionsFor, codeLens, lensPath } from './codeLens'
 import { blockFolding } from './folding'
+import { eventMethods } from './eventMethodsExtension'
 import { changeGutter, loadGitBase } from '../git/gutter'
 import { blameExtension } from '../git/blame'
 import { breakpointExtension, showBreakpoints } from '../debug/breakpoints'
@@ -167,6 +169,7 @@ export function createEditor(path: string, text: string, parent: HTMLElement): E
     breakpointExtension,
     lineNumbers(),
     changeGutter,
+    extension(path) === 'cs' ? eventMethods : [],
     highlightActiveLineGutter(),
     foldGutter({ openText: '▾', closedText: '▸' }),
     blockFolding,

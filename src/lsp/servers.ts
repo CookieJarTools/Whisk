@@ -12,6 +12,7 @@ import { getView } from '../editor/views'
 import { tauriTransport, type TauriTransport } from './transport'
 import { IdeWorkspace } from './workspace'
 import { BUILT_IN_SERVERS, type ServerDef } from './catalogue'
+import { isUnityProject } from '../unity/unity'
 
 export type { ServerDef }
 
@@ -42,6 +43,15 @@ const starting = new Map<string, Promise<Running | null>>()
 
 /** Each view holds its LSP plugin here so it can be attached once the server is up. */
 export const lspCompartment = new Compartment()
+
+/**
+ * Settings sent once a server has started. csharp-ls runs a project's analyzers only when
+ * asked to, and a Unity project's include Microsoft's Unity analyzers (unity/…/CsprojWriter.cs).
+ */
+async function settingsFor(def: ServerDef, root: string): Promise<object | null> {
+  if (def.key !== 'csharp' || !(await isUnityProject(root).catch(() => false))) return null
+  return { csharp: { analyzersEnabled: true } }
+}
 
 async function start(def: ServerDef, root: string): Promise<Running | null> {
   const key = def.key
@@ -81,6 +91,8 @@ async function start(def: ServerDef, root: string): Promise<Running | null> {
       }
     }).connect(transport)
     await client.initializing
+    const settings = await settingsFor(def, root)
+    if (settings) client.notification('workspace/didChangeConfiguration', { settings })
     useStore.getState().setServer(key, 'ready', `${def.label} ready`)
     return { client, transport, processId }
   } catch (e) {

@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Fetched by scripts/fetch-unity-analyzers.mjs
+unity/com.cookiejar.ide.whisk/Analyzers~/
