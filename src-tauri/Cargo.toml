@@ -29,6 +29,7 @@ which = "7"
 open = "5"
 portable-pty = "0.9"
 tauri-plugin-single-instance = "2"
+trash = "5"
 
 [profile.release]
 codegen-units = 1

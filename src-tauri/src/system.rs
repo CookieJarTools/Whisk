@@ -183,6 +183,16 @@ pub fn open_path(path: String) -> Result<(), String> {
     open_with_desktop(path)
 }
 
+/// Shows a file or folder in the file manager: selected in Explorer on Windows, its folder opened elsewhere.
+#[tauri::command]
+pub fn reveal_path(path: String) -> Result<(), String> {
+    if cfg!(windows) {
+        return tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|e| e.to_string());
+    }
+    let folder = std::path::Path::new(&path).parent().map_or(path.clone(), |p| p.to_string_lossy().into_owned());
+    open_with_desktop(folder)
+}
+
 /// Opens a link or a file in the desktop's default app, through xdg-open or whichever
 /// launcher is installed, with the user's own environment. The opener plugin would pass
 /// on an AppImage's, and the browser or file manager may not start with its libraries.

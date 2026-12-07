@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { ipc } from '../lib/ipc'
+import { ipc, type OpenedFile } from '../lib/ipc'
 import { baseName, samePath } from '../lib/paths'
 import { isMarkdown } from '../lib/languages'
 import { forgetAllDisk, forgetDisk, rememberDisk } from '../editor/diskState'
@@ -119,6 +119,8 @@ interface State {
   toggleDir(path: string): void
   openFile(path: string): Promise<boolean>
   closeTab(path: string): void
+  /** Points an open file's tab at where the file was moved or renamed to: same place, new editor. */
+  retargetTab(from: string, to: string, file: OpenedFile): void
   setActive(path: string): void
   /** Moves a tab to the left or right pane, splitting the editor if needed. */
   moveToPane(path: string, pane: Pane): void
@@ -258,6 +260,25 @@ export const useStore = create<State>((set, get) => ({
       delete dirty[path]
       const settled = settlePanes(tabs, paneActive, s.focusedPane)
       return { tabs, ...settled, dirty, cursor: settled.active ? s.cursor : null }
+    })
+  },
+
+  retargetTab(from, to, file) {
+    forgetDisk(from)
+    rememberDisk(to, file)
+    set((s) => {
+      const swap = (p: string | null) => (p === from ? to : p)
+      const tabs = s.tabs.map((t) => (t.path === from ? { ...t, path: to, name: baseName(to), initialText: file.text } : t))
+      const { [from]: _dirty, ...dirty } = s.dirty
+      const { [from]: _problems, ...problems } = s.problems
+      const { [from]: _markdown, ...markdownText } = s.markdownText
+      return {
+        tabs,
+        ...settlePanes(tabs, [swap(s.paneActive[0]), swap(s.paneActive[1])], s.focusedPane),
+        dirty,
+        problems,
+        markdownText: isMarkdown(to) ? { ...markdownText, [to]: file.text } : markdownText
+      }
     })
   },
 

@@ -48,8 +48,17 @@ const files: Record<string, string> = {
     ''
   ].join('\n'),
   [at('README.md')]: '# Sample\n\nA sample project for the preview.\n',
-  [at('tools.py')]: 'def main():\n    for i in range(3):\n        print(i)\n\n\nif __name__ == "__main__":\n    main()\n'
+  [at('tools.py')]: 'def main():\n    for i in range(3):\n        print(i)\n\n\nif __name__ == "__main__":\n    main()\n',
+  [at(`Scripts${SEP}Enemy.cs`)]: 'using UnityEngine;\n\npublic class Enemy : MonoBehaviour\n{\n}\n',
+  [at(`Scripts${SEP}Enemy.cs.meta`)]: 'fileFormatVersion: 2\nguid: 5f1c0a7e2b9d4e3fa1c2d3e4f5a6b7c8\n',
+  [at('Scripts.meta')]: 'fileFormatVersion: 2\nguid: 0a1b2c3d4e5f60718293a4b5c6d7e8f9\n'
 }
+
+/** Folders made in the preview that hold no files yet; others are seen from the files' paths. */
+const dirs = new Set<string>()
+
+const isUnder = (p: string, dir: string) => p === dir || p.startsWith(dir + SEP)
+const exists = (p: string) => [...Object.keys(files), ...dirs].some((f) => isUnder(f, p))
 
 /** A file's version for the stand-in: its length and a hash of its text. */
 function versionOf(path: string) {
@@ -68,9 +77,34 @@ function versionOf(path: string) {
 
 function listDir(path: string) {
   const prefix = path.endsWith(SEP) ? path : path + SEP
-  return Object.keys(files)
-    .filter((f) => f.startsWith(prefix) && !f.slice(prefix.length).includes(SEP))
-    .map((f) => ({ name: f.slice(prefix.length), path: f, is_dir: false }))
+  const out = new Map<string, { name: string; path: string; is_dir: boolean }>()
+  for (const f of [...Object.keys(files), ...dirs]) {
+    if (!f.startsWith(prefix)) continue
+    const rest = f.slice(prefix.length)
+    const name = rest.split(SEP)[0]
+    const isDir = rest.includes(SEP) || dirs.has(f)
+    if (name && (isDir || !out.has(name))) out.set(name, { name, path: prefix + name, is_dir: isDir })
+  }
+  return [...out.values()].sort((a, b) => Number(b.is_dir) - Number(a.is_dir) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+}
+
+/** Moves everything at or under `from` to `to`. */
+function moveTree(from: string, to: string) {
+  const moved = (p: string) => (isUnder(p, from) ? to + p.slice(from.length) : p)
+  for (const p of Object.keys(files).filter((f) => isUnder(f, from))) {
+    const text = files[p]
+    delete files[p]
+    files[moved(p)] = text
+  }
+  for (const d of [...dirs].filter((f) => isUnder(f, from))) {
+    dirs.delete(d)
+    dirs.add(moved(d))
+  }
+}
+
+function removeTree(path: string) {
+  for (const p of Object.keys(files).filter((f) => isUnder(f, path))) delete files[p]
+  for (const d of [...dirs].filter((f) => isUnder(f, path))) dirs.delete(d)
 }
 
 const handlers: Record<string, (args: any) => unknown> = {
@@ -88,6 +122,25 @@ const handlers: Record<string, (args: any) => unknown> = {
     return versionOf(a.path)
   },
   disk_stamps: (a) => a.paths.map((p: string) => (files[p] === undefined ? null : versionOf(p).stamp)),
+  create_entry: (a) => {
+    if (exists(a.path)) throw `${a.path.split(SEP).pop()} already exists`
+    if (a.isDir) dirs.add(a.path)
+    else files[a.path] = ''
+  },
+  move_entry: (a: { from: string; to: string }) => {
+    if (!exists(a.from)) throw `${a.from.split(SEP).pop()} isn't there any more`
+    if (exists(a.to) && a.from.toLowerCase() !== a.to.toLowerCase()) throw `${a.to.split(SEP).pop()} already exists there`
+    const meta = files[a.from + '.meta'] !== undefined
+    moveTree(a.from, a.to)
+    if (meta) moveTree(a.from + '.meta', a.to + '.meta')
+    return { from: a.from, to: a.to, meta }
+  },
+  trash_entries: (a: { paths: string[] }) => {
+    const gone = a.paths.flatMap((p) => [p, p + '.meta']).filter(exists)
+    gone.forEach(removeTree)
+    return gone
+  },
+  reveal_path: () => undefined,
   path_state: (a) => (files[a.path] !== undefined || a.path === ROOT || Object.keys(files).some((f) => f.startsWith(a.path + SEP)) ? 'used' : 'missing'),
   list_files: () => Object.keys(files),
   find_type_definitions: () => [],

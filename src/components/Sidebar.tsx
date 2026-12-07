@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ipc, type DirEntry } from '../lib/ipc'
-import { joinPath, relativePath, samePath } from '../lib/paths'
+import { baseName, joinPath, relativePath, samePath } from '../lib/paths'
+import { isWindows } from '../lib/platform'
+import { createEntry, deleteEntry, isInside, moveInto, parentOf, renameEntry } from '../explorer/fileOps'
 import { languageFor } from '../lib/languages'
 import { useStore } from '../store/store'
 import { Icon, type IconName } from './Icon'
@@ -131,6 +133,67 @@ function OpenEditors() {
   )
 }
 
+type Edit = { kind: 'file' | 'folder'; dir: string } | { kind: 'rename'; path: string }
+
+/** The box a new or renamed file's name is typed into, in place in the tree. */
+function NameBox({ initial, onCommit, onClose }: { initial: string; onCommit: (name: string) => Promise<string | null>; onClose: () => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const [value, setValue] = useState(initial)
+  const [error, setError] = useState<string | null>(null)
+  const busy = useRef(false)
+
+  useEffect(() => {
+    const input = ref.current!
+    input.focus()
+    // The name before its extension, as Rider and VS Code select it.
+    const dot = initial.lastIndexOf('.')
+    input.setSelectionRange(0, dot > 0 ? dot : initial.length)
+  }, [initial])
+
+  const commit = async () => {
+    if (busy.current) return
+    if (initial && value.trim() === initial) return onClose()
+    busy.current = true
+    const problem = await onCommit(value)
+    busy.current = false
+    // An empty reason was already shown in a toast.
+    if (problem) {
+      setError(problem)
+      ref.current?.focus()
+    } else onClose()
+  }
+
+  return (
+    <span className="tree-edit">
+      <input
+        ref={ref}
+        className="tree-input"
+        value={value}
+        spellCheck={false}
+        aria-label={initial ? `New name for ${initial}` : 'Name'}
+        aria-invalid={!!error}
+        onChange={(e) => {
+          setValue(e.target.value)
+          setError(null)
+        }}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === 'Enter') void commit()
+          else if (e.key === 'Escape') onClose()
+        }}
+        onBlur={() => {
+          if (busy.current) return
+          if (value.trim() && !error) void commit()
+          else onClose()
+        }}
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+      />
+      {error && <span className="tree-input-error">{error}</span>}
+    </span>
+  )
+}
+
 function FileTree({ root }: { root: string }) {
   const expanded = useStore((s) => s.expanded)
   const toggleDir = useStore((s) => s.toggleDir)
@@ -141,11 +204,34 @@ function FileTree({ root }: { root: string }) {
   const treeVersion = useStore((s) => s.treeVersion)
   const [listings, setListings] = useState<Record<string, DirEntry[]>>({})
   const [focus, setFocus] = useState<string | null>(null)
+  const [edit, setEdit] = useState<Edit | null>(null)
+  const [dropDir, setDropDir] = useState<string | null>(null)
+  const [ghost, setGhost] = useState<{ x: number; y: number; name: string } | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const listingsRef = useRef(listings)
+  listingsRef.current = listings
+  const shownRoot = useRef(root)
+  const swallowClick = useRef(false)
 
-  // Drop cached listings when the folder changes or the user refreshes.
+  // A new folder starts afresh; a refresh lists again what's shown, in place, so the tree doesn't blink.
   useEffect(() => {
-    setListings({})
+    if (shownRoot.current !== root) {
+      shownRoot.current = root
+      setListings({})
+      setEdit(null)
+      return
+    }
+    for (const dir of Object.keys(listingsRef.current)) {
+      ipc
+        .listDir(dir)
+        .then((entries) => setListings((l) => ({ ...l, [dir]: entries })))
+        .catch(() =>
+          setListings((l) => {
+            const { [dir]: _gone, ...rest } = l
+            return rest
+          })
+        )
+    }
   }, [root, treeVersion])
 
   // Load any open folder that hasn't been listed yet.
@@ -205,6 +291,102 @@ function FileTree({ root }: { root: string }) {
     [toggleDir, openFile]
   )
 
+  const startNew = (kind: 'file' | 'folder', dir: string) => {
+    if (dir !== root) expandTo([dir])
+    setEdit({ kind, dir })
+  }
+  const closeEdit = () => {
+    setEdit(null)
+    listRef.current?.focus()
+  }
+
+  const menu = (e: React.MouseEvent, row: Row | null) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const path = row?.entry.path ?? root
+    const dir = !row || row.entry.is_dir ? path : parentOf(path)
+    if (row) setFocus(path)
+    const reveal = isWindows ? 'Show in Explorer' : 'Open containing folder'
+    useStore.getState().openMenu(e.clientX, e.clientY, [
+      { label: 'New file…', hint: 'Alt+Insert', onSelect: () => startNew('file', dir) },
+      { label: 'New folder…', onSelect: () => startNew('folder', dir) },
+      ...(row
+        ? [
+            { type: 'divider' as const },
+            { label: 'Rename…', hint: 'F2', onSelect: () => setEdit({ kind: 'rename', path }) },
+            { label: isWindows ? 'Delete to Recycle Bin' : 'Move to trash', hint: 'Delete', onSelect: () => void deleteEntry(path, row.entry.is_dir) }
+          ]
+        : []),
+      { type: 'divider' },
+      { label: 'Copy path', onSelect: () => void ipc.copyText(path) },
+      ...(row ? [{ label: 'Copy relative path', onSelect: () => void ipc.copyText(relativePath(root, path)) }] : []),
+      { label: reveal, onSelect: () => void ipc.revealPath(path).catch((err) => useStore.getState().toast(String(err), 'error')) }
+    ])
+  }
+
+  /** Dragging a row onto a folder (or a file in it, or the empty part of the tree for the top) moves it there. */
+  const startDrag = (e: React.MouseEvent, row: Row) => {
+    if (e.button !== 0 || edit) return
+    const from = row.entry.path
+    const start = { x: e.clientX, y: e.clientY }
+    let dragging = false
+    let hover: { path: string; timer: number } | null = null
+    const target = (ev: MouseEvent): string | null => {
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('[data-path], .tree')
+      if (!el || !listRef.current?.contains(el)) return null
+      const path = el.dataset.path
+      const dir = !path ? root : el.dataset.dir === 'true' ? path : parentOf(path)
+      return isInside(dir, from) || samePath(parentOf(from), dir) ? null : dir
+    }
+    const stopHover = () => {
+      if (hover) clearTimeout(hover.timer)
+      hover = null
+    }
+    const finish = () => {
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+      window.removeEventListener('keydown', key, true)
+      stopHover()
+      document.body.classList.remove('tree-dragging')
+      setDropDir(null)
+      setGhost(null)
+    }
+    const move = (ev: MouseEvent) => {
+      if (!dragging) {
+        if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 5) return
+        dragging = true
+        document.body.classList.add('tree-dragging')
+      }
+      const dir = target(ev)
+      setDropDir(dir)
+      setGhost({ x: ev.clientX, y: ev.clientY, name: baseName(from) })
+      // Held over a closed folder for a moment, it opens, to drop deeper.
+      if (dir && dir !== root && !useStore.getState().expanded[dir]) {
+        if (hover?.path !== dir) {
+          stopHover()
+          hover = { path: dir, timer: window.setTimeout(() => expandTo([dir]), 700) }
+        }
+      } else stopHover()
+    }
+    const up = (ev: MouseEvent) => {
+      finish()
+      if (!dragging) return
+      // The click that follows a drop isn't a click on a row.
+      swallowClick.current = true
+      setTimeout(() => (swallowClick.current = false))
+      const dir = target(ev)
+      if (dir) void moveInto(from, dir)
+    }
+    const key = (ev: globalThis.KeyboardEvent) => {
+      if (ev.key !== 'Escape') return
+      ev.stopPropagation()
+      finish()
+    }
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+    window.addEventListener('keydown', key, true)
+  }
+
   const onKeyDown = (e: KeyboardEvent) => {
     const index = rows.findIndex((r) => r.entry.path === focus)
     const row = rows[index]
@@ -223,43 +405,83 @@ function FileTree({ root }: { root: string }) {
       if (row.entry.is_dir && expanded[row.entry.path]) toggleDir(row.entry.path)
       else if (row.ancestors.length) setFocus(row.ancestors[row.ancestors.length - 1])
     } else if ((e.key === 'Enter' || e.key === ' ') && row) activate(row)
+    else if ((e.key === 'F2' || (e.key === 'F6' && e.shiftKey)) && row) setEdit({ kind: 'rename', path: row.entry.path })
+    else if (e.key === 'Delete' && row) void deleteEntry(row.entry.path, row.entry.is_dir)
+    else if (e.key === 'Insert' && e.altKey) startNew('file', !row ? root : row.entry.is_dir ? row.entry.path : parentOf(row.entry.path))
     else return
     e.preventDefault()
   }
 
+  const newRow = (depth: number, ancestors: string[]) =>
+    edit && edit.kind !== 'rename' ? (
+      <div key="new-entry" className="tree-row editing" style={{ paddingLeft: BASE_PAD + depth * INDENT }}>
+        {ancestors.map((dir, level) => (
+          <span key={dir} className="tree-guide" style={{ left: BASE_PAD + level * INDENT + 6 }} />
+        ))}
+        <span className="tree-chev" />
+        <Icon name={edit.kind === 'folder' ? 'folder' : 'file'} size={14} style={{ color: 'var(--text-faint)' }} className="tree-icon" />
+        <NameBox initial="" onCommit={(name) => createEntry(edit.dir, name, edit.kind === 'folder')} onClose={closeEdit} />
+      </div>
+    ) : null
+
   return (
-    <div className="tree" ref={listRef} tabIndex={0} onKeyDown={onKeyDown}>
+    <div
+      className={`tree${dropDir && samePath(dropDir, root) ? ' drop-target' : ''}`}
+      ref={listRef}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onContextMenu={(e) => menu(e, null)}
+    >
+      {edit && edit.kind !== 'rename' && samePath(edit.dir, root) && newRow(0, [])}
       {rows.map((row) => {
         const { entry, depth, ancestors } = row
         const open = entry.is_dir && !!expanded[entry.path]
         const isActive = !!active && samePath(active, entry.path)
+        const renaming = edit?.kind === 'rename' && samePath(edit.path, entry.path)
         const { icon, colour } = entry.is_dir
           ? { icon: (open ? 'folderOpen' : 'folder') as IconName, colour: 'var(--text-faint)' }
           : fileIcon(entry.path)
         return (
-          <div
-            key={entry.path}
-            data-path={entry.path}
-            className={`tree-row${entry.is_dir ? ' dir' : ''}${isActive ? ' active' : ''}${focus === entry.path ? ' focused' : ''}${gitClass(entry.path, entry.is_dir)}`}
-            style={{ paddingLeft: BASE_PAD + depth * INDENT }}
-            onClick={() => activate(row)}
-            title={entry.path}
-          >
-            {ancestors.map((dir, level) => (
-              <span
-                key={dir}
-                className={`tree-guide${activeParent && samePath(dir, activeParent) ? ' lit' : ''}`}
-                style={{ left: BASE_PAD + level * INDENT + 6 }}
-              />
-            ))}
-            <span className={`tree-chev${open ? ' open' : ''}`}>
-              {entry.is_dir && <Icon name="chevron" size={10} strokeWidth={2.4} />}
-            </span>
-            <Icon name={icon} size={14} style={{ color: colour }} className="tree-icon" />
-            <span className="tree-name">{entry.name}</span>
-          </div>
+          <Fragment key={entry.path}>
+            <div
+              data-path={entry.path}
+              data-dir={entry.is_dir}
+              className={`tree-row${entry.is_dir ? ' dir' : ''}${isActive ? ' active' : ''}${focus === entry.path ? ' focused' : ''}${dropDir && entry.is_dir && samePath(dropDir, entry.path) ? ' drop-target' : ''}${renaming ? ' editing' : ''}${gitClass(entry.path, entry.is_dir)}`}
+              style={{ paddingLeft: BASE_PAD + depth * INDENT }}
+              onMouseDown={(e) => startDrag(e, row)}
+              onClick={() => {
+                if (swallowClick.current || renaming) return
+                activate(row)
+              }}
+              onContextMenu={(e) => menu(e, row)}
+              title={entry.path}
+            >
+              {ancestors.map((dir, level) => (
+                <span
+                  key={dir}
+                  className={`tree-guide${activeParent && samePath(dir, activeParent) ? ' lit' : ''}`}
+                  style={{ left: BASE_PAD + level * INDENT + 6 }}
+                />
+              ))}
+              <span className={`tree-chev${open ? ' open' : ''}`}>
+                {entry.is_dir && <Icon name="chevron" size={10} strokeWidth={2.4} />}
+              </span>
+              <Icon name={icon} size={14} style={{ color: colour }} className="tree-icon" />
+              {renaming ? (
+                <NameBox initial={entry.name} onCommit={(name) => renameEntry(entry.path, name)} onClose={closeEdit} />
+              ) : (
+                <span className="tree-name">{entry.name}</span>
+              )}
+            </div>
+            {edit && edit.kind !== 'rename' && entry.is_dir && samePath(edit.dir, entry.path) && newRow(depth + 1, [...ancestors, entry.path])}
+          </Fragment>
         )
       })}
+      {ghost && (
+        <div className="tree-ghost" style={{ left: ghost.x + 12, top: ghost.y + 8 }}>
+          {ghost.name}
+        </div>
+      )}
     </div>
   )
 }

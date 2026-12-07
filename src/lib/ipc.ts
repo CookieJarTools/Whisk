@@ -108,6 +108,13 @@ export interface OpenedFile {
   version: DiskVersion
 }
 
+/** A file or folder moved or renamed, and whether its Unity or Voxear `.meta` went along. */
+export interface Moved {
+  from: string
+  to: string
+  meta: boolean
+}
+
 /** Why `writeFile` saved nothing. */
 export interface SaveRefused {
   kind: 'changed' | 'deleted' | 'failed'
@@ -124,6 +131,9 @@ export const ipc = {
   /** Saves an editor's text; with `expected`, only if the file on disk is still that version (else a SaveRefused). */
   writeFile: (path: string, content: string, bom: boolean, expected: string | null) => invoke<DiskVersion>('write_file', { path, content, bom, expected }),
   diskStamps: (paths: string[]) => invoke<(string | null)[]>('disk_stamps', { paths }),
+  createEntry: (path: string, isDir: boolean) => invoke<void>('create_entry', { path, isDir }),
+  moveEntry: (from: string, to: string) => invoke<Moved>('move_entry', { from, to }),
+  trashEntries: (paths: string[]) => invoke<string[]>('trash_entries', { paths }),
   createDir: (path: string) => invoke<void>('create_dir', { path }),
   pathState: (path: string) => invoke<'missing' | 'empty' | 'used'>('path_state', { path }),
   listFiles: (root: string) => invoke<string[]>('list_files', { root }),
@@ -137,6 +147,7 @@ export const ipc = {
   which: (program: string) => invoke<string | null>('which_program', { program }),
   openExternal: (url: string) => invoke<void>('open_external', { url }),
   openPath: (path: string) => invoke<void>('open_path', { path }),
+  revealPath: (path: string) => invoke<void>('reveal_path', { path }),
   openInTerminal: (cwd: string, args: string[]) => invoke<void>('open_in_terminal', { cwd, args }),
   writeTemp: (name: string, content: string) => invoke<string>('write_temp', { name, content }),
   pluginsDir: () => invoke<string>('plugins_dir'),

@@ -277,6 +277,71 @@ body.resizing * {
 .tree-guide.lit {
   background: var(--accent-line);
 }
+/* Typing a new or changed name in place. */
+.tree-row.editing,
+.tree-row.editing:hover {
+  background: none;
+  cursor: default;
+  overflow: visible;
+}
+.tree-edit {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.tree-input {
+  width: 100%;
+  height: 20px;
+  padding: 0 5px;
+  background: var(--bg);
+  border: 1px solid var(--accent-line);
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.tree-input[aria-invalid='true'] {
+  border-color: var(--del);
+}
+.tree-input-error {
+  position: absolute;
+  top: 22px;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  padding: 4px 6px;
+  background: var(--elevated);
+  border: 1px solid var(--del);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 11.5px;
+  white-space: normal;
+  box-shadow: var(--shadow-1);
+}
+/* Dragging a file or folder onto another folder. */
+.tree-row.drop-target,
+.tree.drop-target {
+  background: var(--accent-dim);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.tree-ghost {
+  position: fixed;
+  z-index: 70;
+  padding: 2px 8px;
+  background: var(--elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+}
+body.tree-dragging,
+body.tree-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
 .tree-close {
   margin-left: auto;
   width: 22px;

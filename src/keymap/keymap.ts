@@ -99,11 +99,17 @@ function inTerminal(target: EventTarget | null): boolean {
   return !!(target as HTMLElement | null)?.closest?.('.xterm')
 }
 
+/** The explorer gives keys such as F2 a meaning of its own (rename the file), so editor actions leave them to it. */
+function inExplorer(target: EventTarget | null): boolean {
+  return !!(target as HTMLElement | null)?.closest?.('.tree')
+}
+
 function dispatch(shortcut: string, event?: KeyboardEvent): boolean {
   const action = lookup(shortcut)
   if (!action) return false
   if (event && inTerminal(event.target) && !TERMINAL_ACTIONS.test(action.id)) return false
   if (action.editor && !getView(useStore.getState().active)) return false
+  if (event && action.editor && inExplorer(event.target)) return false
   if (event && inTextField(event.target) && (action.editor || TEXT_FIELD_KEYS.test(shortcut))) return false
   event?.preventDefault()
   event?.stopPropagation()
