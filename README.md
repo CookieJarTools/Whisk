@@ -101,6 +101,7 @@ Open a Unity project in Whisk and click **Set up Unity** in the bar that appears
 
 - Whisk becomes Unity's script editor. Double-click a script or a console error in Unity and it opens in Whisk at that line, in the window you already have open.
 - C# suggestions, errors and go to definition work across all your assemblies.
+- Above each script's class, Whisk says where the project's scenes, prefabs and assets use it (**Used in 3 scenes, 5 prefabs**), and after each serialized field, the value they give it. Click either for the list, with each object's place in its scene or prefab. Find Usages lists them too, and a method that a UnityEvent calls says where. Whisk reads assets saved as text, Unity's default; if the project saves them as binary, set **Asset Serialization** to **Force Text** in **Project Settings › Editor**.
 - To debug, pick **Unity Editor** in the box at the top and press the bug button while the project is open in Unity. Whisk switches Unity to Debug mode for the session and attaches. Set breakpoints, press Play, and Whisk stops on them. Stop detaches and leaves Unity running.
 
 Set-up adds a small package to the project (`Packages/com.cookiejar.ide.whisk`). Commit it and your team gets the same set-up. Unity's script editor choice is per computer, so each person picks Whisk once: the bar in Whisk does it for them, or **Preferences › External Tools** in Unity.
@@ -124,6 +125,8 @@ While a game or the editor runs, the status bar says so, and two tabs appear in 
 - **Engine log** shows the game's or the editor's log, with warnings and errors in colour. A line from a script opens at its file and line.
 
 **⏱ Time it** above each method and function, in C# and in the engine's Rust, adds a temporary profiler scope to it, so it gets a row of its own in the Profiler; click it again to take it out. **Voxear: Remove temporary profiler scopes** takes them all out before you commit.
+
+Above each script's class, Whisk says which scenes, prefabs and assets use it, and after each field, the values they give it. Click either for the list. Find Usages lists them too.
 
 **GPU capture** in the Profiler captures a frame in RenderDoc and opens it: the running game's next frame when it was started with **Play with RenderDoc**, or else a frame Whisk renders on its own. It needs [RenderDoc](https://renderdoc.org) installed.
 

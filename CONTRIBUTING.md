@@ -39,6 +39,8 @@ npm run tauri dev -- -- -- <folder> [file…]
 | `src/unity` | Spotting Unity projects, installing the Unity package, finding the editor to debug |
 | `src/voxear` | Voxear projects: finding the engine, run configurations, the Profiler's frames and maths (`summary.ts`), the engine log, temporary profiler scopes, and the plugin that adds "⏱ Time it" |
 | `src-tauri/src/voxear.rs` | Finding a project's Voxear engine, and calls on a running editor's or game's link (the `.voxear/Editor` and `.voxear/Game` files) |
+| `src/assetUsages` | Where scenes, prefabs and assets use a script: reading its types and serialized fields (`csharp.ts`), the lens above classes, the hints after fields, and their rows in Find Usages |
+| `src-tauri/src/asset_usages` | The asset usages index for Unity (`unity.rs`) and Voxear (`voxear.rs`), kept up to date as files change, with fixtures modelled on real projects |
 | `unity/com.cookiejar.ide.whisk` | The Unity package Whisk installs into projects (C#, Cookie Jar house style) |
 | `scripts/build-unity-debugger.mjs` | Builds the bundled Unity debug adapter from a pinned commit; runs before every build (needs git and the .NET SDK, which local Linux builds can do without) |
 | `src/lint` | Whisk's lint rules (`rules.ts`), their config and the project `.whisk/lint.json`, and merging with language-server errors |

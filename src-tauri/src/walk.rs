@@ -12,7 +12,12 @@ pub fn is_ignored_dir(name: &str) -> bool {
 
 /// Depth-first walk over every file under `root`, skipping ignored folders.
 /// Stops early once `limit` files have been visited.
-pub fn walk_files(root: &Path, limit: usize, mut visit: impl FnMut(&Path)) {
+pub fn walk_files(root: &Path, limit: usize, visit: impl FnMut(&Path)) {
+    walk_files_except(root, limit, |_| false, visit);
+}
+
+/// `walk_files`, also skipping the folders `skip` picks out by name.
+pub fn walk_files_except(root: &Path, limit: usize, skip: impl Fn(&str) -> bool, mut visit: impl FnMut(&Path)) {
     let mut stack: Vec<PathBuf> = vec![root.to_path_buf()];
     let mut seen = 0usize;
     while let Some(dir) = stack.pop() {
@@ -22,7 +27,8 @@ pub fn walk_files(root: &Path, limit: usize, mut visit: impl FnMut(&Path)) {
             let Ok(kind) = entry.file_type() else { continue };
             if kind.is_dir() {
                 let name = entry.file_name();
-                if !is_ignored_dir(&name.to_string_lossy()) {
+                let name = name.to_string_lossy();
+                if !is_ignored_dir(&name) && !skip(&name) {
                     stack.push(path);
                 }
                 continue;

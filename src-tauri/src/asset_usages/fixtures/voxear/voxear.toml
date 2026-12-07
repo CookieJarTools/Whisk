@@ -1,0 +1,4 @@
+[project]
+name = "Hello"
+scripts = "Scripts/Hello.Scripts.csproj"
+start_level = "Levels/Day.level"

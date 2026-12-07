@@ -47,6 +47,8 @@ export interface SymbolAction {
   kinds?: SymbolKind[]
   /** Narrows it further, e.g. to methods with a [Test] attribute. Keep it cheap: it runs as you type. */
   when?(symbol: SymbolMatch): boolean
+  /** A label that changes, such as a count, in place of `label`; null leaves the action out. Keep it cheap too. */
+  labelFor?(symbol: SymbolMatch): string | null
   run(symbol: SymbolInfo, ide: IdeApi): void | Promise<void>
 }
 
@@ -57,6 +59,8 @@ export interface SymbolMatch {
   path: string
   /** From the first attribute or doc comment down to the end of the header line. */
   declaration: string
+  /** Enclosing declarations, outermost first. */
+  containers: string[]
 }
 
 export interface CommandDef {

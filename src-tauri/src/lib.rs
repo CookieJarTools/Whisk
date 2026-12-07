@@ -1,4 +1,5 @@
 mod appimage;
+mod asset_usages;
 mod fs;
 mod git;
 mod lsp;
@@ -34,6 +35,7 @@ pub fn run() {
         .manage(lsp::LspState::default())
         .manage(pty::PtyState::default())
         .manage(voxear::VoxearState::default())
+        .manage(asset_usages::AssetUsagesState::default())
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
             fs::read_text,
@@ -44,6 +46,7 @@ pub fn run() {
             fs::find_type_definitions,
             search::search_project,
             search::index_symbols,
+            asset_usages::asset_usages,
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,
