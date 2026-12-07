@@ -471,7 +471,7 @@ export function SearchEverywhere() {
         : text.busy
           ? 'Searching…'
           : query.trim()
-            ? `${text.matches.length}${text.truncated ? '+' : ''} matches in ${text.files} files`
+            ? `${text.matches.length}${text.truncated ? '+' : ''} ${text.matches.length === 1 && !text.truncated ? 'match' : 'matches'} in ${text.files} ${text.files === 1 ? 'file' : 'files'}`
             : ''
       : (mode === 'types' || mode === 'symbols' || mode === 'all') && indexing
         ? 'Indexing project…'

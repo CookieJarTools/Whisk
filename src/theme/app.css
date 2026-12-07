@@ -852,7 +852,8 @@ button.sb-item:hover {
   color: var(--text-dim);
   white-space: nowrap;
 }
-.ctxmenu-item:hover {
+/* The item the pointer or the arrow keys are on: one at a time, whichever moved last. */
+.ctxmenu-item.active {
   background: var(--surface-3);
   color: var(--text);
 }

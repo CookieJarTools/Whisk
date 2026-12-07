@@ -320,9 +320,10 @@ function eventCompletions(context: CompletionContext): CompletionResult | null {
       info: () => eventInfo(script.engine, event),
       apply: (view, completion, _from, to) => {
         const stub = eventStub(event, style)
+        const { before, after } = spacingAround(view.state, script, view.state.doc.lineAt(start).number)
         view.dispatch({
-          changes: { from: start, to, insert: stub.text.slice(kept) },
-          selection: { anchor: start + stub.cursor - kept },
+          changes: { from: line.from, to, insert: before + typed[1] + stub.text.slice(kept) + after },
+          selection: { anchor: start + before.length + stub.cursor - kept },
           annotations: pickedCompletion.of(completion),
           userEvent: 'input.complete',
           scrollIntoView: true
@@ -331,6 +332,19 @@ function eventCompletions(context: CompletionContext): CompletionResult | null {
     })
   )
   return options.length ? { from: pos - typed[3].length, options, validFor: /^\w*$/ } : null
+}
+
+/**
+ * Blank lines that keep a method typed on `lineNo` apart from the members around it, as Rider's are: one after a
+ * member that ends on the line above (not a comment or attribute, which belong to the new method), one before a
+ * member below.
+ */
+function spacingAround(state: EditorState, script: ScriptClass, lineNo: number) {
+  const doc = state.doc
+  const inBody = (n: number) => n > doc.lineAt(script.open).number && n < doc.lineAt(script.close).number
+  const above = inBody(lineNo - 1) ? doc.line(lineNo - 1).text.trim() : ''
+  const below = inBody(lineNo + 1) ? doc.line(lineNo + 1).text.trim() : ''
+  return { before: /[;}]$/.test(above) ? '\n' : '', after: below ? '\n' : '' }
 }
 
 function eventInfo(engine: Engine, event: EventMethod): Node {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EditorState } from '@codemirror/state'
+import { EditorState, type TransactionSpec } from '@codemirror/state'
 import { indentUnit } from '@codemirror/language'
 import { CompletionContext, type CompletionResult } from '@codemirror/autocomplete'
 import { baseTypes, declaredMethods, eventStub, eventsOf, findBase, missingEvents, parseTypeRef, signature, type Engine } from './eventMethods'
@@ -213,5 +213,25 @@ describe('event methods in the editor', () => {
     expect(labels).not.toContain('Update')
     expect(result.options[0].detail).toBe('Voxear event')
     expect(complete(typed.indexOf('Obj.Rotate') + 3)).toBeNull()
+  })
+
+  it('completes an event a blank line from the members around it, but under its own attribute', () => {
+    const accept = (doc: string, typed: string, name: string, unit?: string) => {
+      let state = stateOf(doc, doc.indexOf(typed) + typed.length, unit)
+      const pos = state.selection.main.head
+      const source = state.languageDataAt<(c: CompletionContext) => CompletionResult | null>('autocomplete', pos)[0]
+      const option = source(new CompletionContext(state, pos, false))!.options.find((o) => o.label === name)!
+      const view = { get state() { return state }, dispatch: (spec: TransactionSpec) => (state = state.update(spec).state) }
+      ;(option.apply as (...a: unknown[]) => void)(view, option, pos - typed.trim().length, pos)
+      return state.doc.toString()
+    }
+    const between = PLAYER.replace('\n\t\t[Range', '\t\tvoid OnTrig\n\t\t[Range')
+    expect(accept(between, 'void OnTrig', 'OnTriggerEnter')).toContain(
+      'Mathf.Max(1f, 2f);\n\n\t\tprivate void OnTriggerEnter(Collider other)\n\t\t{\n\t\t\t\n\t\t}\n\n\t\t[Range'
+    )
+    const underAttribute = PLAYER.replace('[Range(0, 1)] public float volume;', '[ContextMenu("Reset")]\n\t\tOnVal')
+    expect(accept(underAttribute, 'OnVal', 'OnValidate')).toContain('[ContextMenu("Reset")]\n\t\tprivate void OnValidate()\n')
+    const atEnd = SPINNER.replace('    }\n\n}', '    }\n    Sta\n}')
+    expect(accept(atEnd, 'Sta', 'Start', '    ')).toBe(SPINNER.replace('    }\n\n}', '    }\n\n    protected override void Start() {\n        \n    }\n}'))
   })
 })
