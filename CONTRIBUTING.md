@@ -28,7 +28,7 @@ npm run tauri dev -- -- -- <folder> [file…]
 
 | Folder | What's in it |
 |---|---|
-| `src-tauri/src` | The Rust side: files (`fs.rs`), project search (`search.rs`), language server and debug adapter processes (`lsp.rs`), terminals (`pty.rs`), git (`git.rs`), shell and paths (`system.rs`), updates (`updates.rs`) |
+| `src-tauri/src` | The Rust side: files (`fs.rs`), project search and replace (`search.rs`), language server and debug adapter processes (`lsp.rs`), terminals (`pty.rs`), git (`git.rs`), shell and paths (`system.rs`), updates (`updates.rs`) |
 | `src/editor` | CodeMirror setup, the block scanner (`scopes.ts`), scope rails, the find bar, the action row above methods |
 | `src/lsp` | Talking to language servers, the list of known servers (`catalogue.ts`), applying their edits, and Alt+Enter code actions |
 | `src/git` | Reading `git` output (`git.ts`), the repository store, gutter change markers and blame |

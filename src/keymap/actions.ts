@@ -112,6 +112,7 @@ export const BUILT_IN_ACTIONS: Action[] = [
   // Search
   { id: 'search.everywhere', title: 'Search everywhere', category: 'Search', run: () => store().openPalette('all') },
   { id: 'search.text', title: 'Find in files', category: 'Search', run: () => store().openPalette('text', selectedWord()) },
+  { id: 'search.replaceText', title: 'Replace in files', category: 'Search', run: () => store().openPalette('text', selectedWord(), true) },
   { id: 'search.find', title: 'Find in file', category: 'Search', editor: true, run: onEditor((v) => openFind(v, false)) },
   { id: 'search.replace', title: 'Replace in file', category: 'Search', editor: true, run: onEditor((v) => openFind(v, true)) },
   { id: 'search.next', title: 'Find next', category: 'Search', editor: true, run: onEditor(findNext) },

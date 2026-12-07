@@ -57,7 +57,7 @@ pub fn write_text(path: String, content: String) -> Result<(), String> {
     std::fs::write(&path, content).map_err(|e| format!("Can't save {path}: {e}"))
 }
 
-const BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
+pub(crate) const BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
 
 /// Which version of a file an editor holds. `stamp` (size and modified time) is cheap to read and moves whenever the
 /// file may have changed; `hash` is of its bytes, to tell a real change from a touch.
@@ -87,7 +87,7 @@ fn stamp_of(meta: &std::fs::Metadata) -> String {
     format!("{}:{}", meta.len(), modified.map_or(0, |d| d.as_nanos()))
 }
 
-fn hash_of(bytes: &[u8]) -> String {
+pub(crate) fn hash_of(bytes: &[u8]) -> String {
     use std::hash::{DefaultHasher, Hash, Hasher};
     let mut hasher = DefaultHasher::new();
     bytes.hash(&mut hasher);

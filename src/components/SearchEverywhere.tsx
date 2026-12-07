@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStore, type SearchMode } from '../store/store'
-import { ipc, type IndexedSymbol, type SearchMatch } from '../lib/ipc'
+import { ipc, type IndexedSymbol, type ReplaceMatch, type SearchMatch, type SearchOptions } from '../lib/ipc'
 import { baseName, relativePath } from '../lib/paths'
 import { fuzzyMatch } from '../lib/fuzzy'
 import { getView } from '../editor/views'
 import { scopeField, type SymbolKind } from '../editor/scopes'
 import { getRecentFiles, jumpTo } from '../editor/navigation'
+import { findReplacements, openReplacePreview } from '../editor/replaceInFiles'
 import { allActions, shortcutLabel } from '../keymap/keymap'
 import { fileIcon, isHiddenFile } from './Sidebar'
 import { Icon } from './Icon'
 import { TextPreview } from './TextPreview'
+import { ReplacedLine } from './ReplacePreview'
 
 /**
  * Rider's Search Everywhere (double Shift): tabs for All, Types, Files, Symbols,
  * Actions and Text, in one window. File structure, Go to line and Recent files
- * reuse the same window without tabs.
+ * reuse the same window without tabs. The Text tab (Find in Files) can show a
+ * Replace field too, whose Preview lists every replacement in the bottom panel.
  */
 
 const TABS: { mode: SearchMode; label: string }[] = [
@@ -42,6 +45,8 @@ const PLACEHOLDERS: Record<SearchMode, string> = {
 const SECTION_LIMIT = 6
 const LIST_LIMIT = 80
 const TEXT_DEBOUNCE_MS = 220
+const TEXT_LIMIT = 2000
+const REPLACE_LIMIT = 5000
 const INDEX_MAX_AGE_MS = 30_000
 
 interface Item {
@@ -55,6 +60,8 @@ interface Item {
   run: () => void
   /** For text results: what the preview should show. */
   preview?: { path: string; line: number; col: number; length: number }
+  /** For text results with the Replace field showing: what the match becomes. */
+  replace?: ReplaceMatch
 }
 
 interface Section {
@@ -138,8 +145,13 @@ interface TextOptions {
   fileMask: string
 }
 
+/** A Text tab result; with the Replace field showing, it carries what the match becomes. */
+interface TextHit extends SearchMatch {
+  replace?: ReplaceMatch
+}
+
 export function SearchEverywhere() {
-  const { open, mode: initialMode, query: initialQuery } = useStore((s) => s.palette)
+  const { open, mode: initialMode, query: initialQuery, replace: replacing } = useStore((s) => s.palette)
   const root = useStore((s) => s.root)
   const close = useStore((s) => s.closePalette)
   const openFile = useStore((s) => s.openFile)
@@ -149,14 +161,17 @@ export function SearchEverywhere() {
   const [files, setFiles] = useState<string[]>([])
   const [symbols, setSymbols] = useState<IndexedSymbol[]>([])
   const [indexing, setIndexing] = useState(false)
-  const [text, setText] = useState<{ matches: SearchMatch[]; files: number; truncated: boolean; error?: string; busy: boolean }>({
+  const [text, setText] = useState<{ matches: TextHit[]; files: number; truncated: boolean; error?: string; busy: boolean }>({
     matches: [],
     files: 0,
     truncated: false,
     busy: false
   })
   const [textOptions, setTextOptions] = useState<TextOptions>({ caseSensitive: false, wholeWord: false, regex: false, fileMask: '' })
+  const [replacement, setReplacement] = useState('')
+  const [previewing, setPreviewing] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const replaceRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const textRequest = useRef(0)
 
@@ -186,7 +201,16 @@ export function SearchEverywhere() {
     }
   }, [open, initialMode, initialQuery, root])
 
-  // Project text search, debounced; stale replies are dropped.
+  const searchOptions = (root: string, q: string, forReplace: boolean): SearchOptions => ({
+    root,
+    query: q,
+    ...textOptions,
+    includeHidden: useStore.getState().showHidden,
+    maxResults: forReplace ? REPLACE_LIMIT : TEXT_LIMIT
+  })
+
+  // Project text search, debounced; stale replies are dropped. With the Replace field showing, each match comes with
+  // what it would become.
   useEffect(() => {
     if (!open || mode !== 'text' || !root) return
     const q = query
@@ -197,13 +221,22 @@ export function SearchEverywhere() {
     const id = ++textRequest.current
     setText((t) => ({ ...t, busy: true }))
     const timer = window.setTimeout(() => {
-      ipc
-        .searchProject({ root, query: q, ...textOptions, includeHidden: useStore.getState().showHidden, maxResults: 2000 })
-        .then((r) => id === textRequest.current && setText({ matches: r.matches, files: r.filesWithMatches, truncated: r.truncated, busy: false }))
+      const options = searchOptions(root, q, replacing)
+      const found = replacing
+        ? findReplacements(options, replacement).then((r) => ({
+            matches: r.files.flatMap((f) =>
+              f.matches.map((m): TextHit => ({ path: f.path, line: m.line, col: m.col, len: m.len, text: m.before + m.found + m.after, replace: m }))
+            ),
+            files: r.files.length,
+            truncated: r.truncated
+          }))
+        : ipc.searchProject(options).then((r) => ({ matches: r.matches, files: r.filesWithMatches, truncated: r.truncated }))
+      found
+        .then((r) => id === textRequest.current && setText({ ...r, busy: false }))
         .catch((e) => id === textRequest.current && setText({ matches: [], files: 0, truncated: false, busy: false, error: String(e) }))
     }, TEXT_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [open, mode, query, root, textOptions])
+  }, [open, mode, query, root, textOptions, replacing, replacement])
 
   const sections = useMemo<Section[]>(() => {
     const q = query.trim()
@@ -275,11 +308,12 @@ export function SearchEverywhere() {
                 key: `t:${i}:${m.path}:${m.line}:${m.col}`,
                 icon: <FileBadge path={m.path} />,
                 label: shown,
-                positions: start >= 0 ? Array.from({ length: Math.min(m.len, shown.length - start) }, (_, k) => start + k) : [],
+                positions: start >= 0 && !m.replace ? Array.from({ length: Math.min(m.len, shown.length - start) }, (_, k) => start + k) : [],
                 detail: `${baseName(m.path)}:${m.line}`,
                 score: 0,
                 run: () => void jumpTo(m.path, m.line, m.col, m.len),
-                preview: { path: m.path, line: m.line, col: m.col, length: m.len }
+                preview: { path: m.path, line: m.line, col: m.col, length: m.len },
+                replace: m.replace
               }
             })
           }
@@ -387,6 +421,48 @@ export function SearchEverywhere() {
     switchMode(TABS[(i + dir + TABS.length) % TABS.length].mode)
   }
   const toggleOption = (key: 'caseSensitive' | 'wholeWord' | 'regex') => setTextOptions((o) => ({ ...o, [key]: !o[key] }))
+  const showReplace = mode === 'text' && replacing
+  const replaceKey = shortcutLabel('search.replaceText')
+  const toggleReplace = () => {
+    useStore.getState().setPaletteReplace(!replacing)
+    requestAnimationFrame(() => (replacing ? inputRef : replaceRef).current?.focus())
+  }
+  // Moves the replacements into the bottom panel to look over before anything changes.
+  const preview = async () => {
+    if (!root || !query.trim() || previewing) return
+    const options = searchOptions(root, query, true)
+    setPreviewing(true)
+    try {
+      const found = await findReplacements(options, replacement)
+      if (found.files.length === 0) return
+      close()
+      openReplacePreview(found, options, replacement)
+    } catch (e) {
+      setText((t) => ({ ...t, busy: false, error: String(e) }))
+    } finally {
+      setPreviewing(false)
+    }
+  }
+  // Keys the search and Replace fields share: moving through the list, closing, and the search options.
+  const sharedKeys = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') close()
+    else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setIndex((i) => Math.min(i + 1, flat.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setIndex((i) => Math.max(i - 1, 0))
+    } else if (e.key === 'PageDown') {
+      e.preventDefault()
+      setIndex((i) => Math.min(i + 10, flat.length - 1))
+    } else if (e.key === 'PageUp') {
+      e.preventDefault()
+      setIndex((i) => Math.max(i - 10, 0))
+    } else if (mode === 'text' && e.altKey && !e.ctrlKey && ['KeyC', 'KeyW', 'KeyX'].includes(e.code)) {
+      e.preventDefault()
+      toggleOption(e.code === 'KeyC' ? 'caseSensitive' : e.code === 'KeyW' ? 'wholeWord' : 'regex')
+    }
+  }
 
   const status =
     mode === 'text'
@@ -419,7 +495,17 @@ export function SearchEverywhere() {
           <span className="search-status">{status}</span>
         </div>
         <div className="search-input-row">
-          <Icon name="search" size={14} className="search-input-icon" />
+          {mode === 'text' ? (
+            <button
+              className={`search-replace-toggle${replacing ? ' open' : ''}`}
+              title={`Replace${replaceKey ? ` (${replaceKey})` : ''}`}
+              onClick={toggleReplace}
+            >
+              <Icon name="chevron" size={12} strokeWidth={2.4} />
+            </button>
+          ) : (
+            <Icon name="search" size={14} className="search-input-icon" />
+          )}
           <input
             ref={inputRef}
             className="search-input"
@@ -431,27 +517,14 @@ export function SearchEverywhere() {
               setIndex(0)
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') close()
-              else if (e.key === 'Tab') {
+              if (e.key === 'Tab' && showReplace && !e.shiftKey) {
+                e.preventDefault()
+                replaceRef.current?.focus()
+              } else if (e.key === 'Tab') {
                 e.preventDefault()
                 cycleTab(e.shiftKey ? -1 : 1)
-              } else if (e.key === 'ArrowDown') {
-                e.preventDefault()
-                setIndex((i) => Math.min(i + 1, flat.length - 1))
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault()
-                setIndex((i) => Math.max(i - 1, 0))
-              } else if (e.key === 'PageDown') {
-                e.preventDefault()
-                setIndex((i) => Math.min(i + 10, flat.length - 1))
-              } else if (e.key === 'PageUp') {
-                e.preventDefault()
-                setIndex((i) => Math.max(i - 10, 0))
               } else if (e.key === 'Enter') choose(selected)
-              else if (mode === 'text' && e.altKey && !e.ctrlKey && ['KeyC', 'KeyW', 'KeyX'].includes(e.code)) {
-                e.preventDefault()
-                toggleOption(e.code === 'KeyC' ? 'caseSensitive' : e.code === 'KeyW' ? 'wholeWord' : 'regex')
-              }
+              else sharedKeys(e)
             }}
           />
           {mode === 'text' && (
@@ -468,6 +541,35 @@ export function SearchEverywhere() {
             </span>
           )}
         </div>
+        {showReplace && (
+          <div className="search-input-row search-replace-row">
+            <input
+              ref={replaceRef}
+              className="search-input"
+              placeholder={textOptions.regex ? 'Replace with ($1 or ${name} for a group)' : 'Replace with'}
+              value={replacement}
+              spellCheck={false}
+              onChange={(e) => setReplacement(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  void preview()
+                } else if (e.key === 'Tab' && e.shiftKey) {
+                  e.preventDefault()
+                  inputRef.current?.focus()
+                } else sharedKeys(e)
+              }}
+            />
+            <button
+              className="btn btn-primary search-replace-go"
+              title="See every replacement before anything changes (Enter)"
+              disabled={!query.trim() || previewing || (!text.busy && text.matches.length === 0)}
+              onClick={() => void preview()}
+            >
+              Preview
+            </button>
+          </div>
+        )}
         {mode === 'text' && (
           <div className="search-mask-row">
             <span>File mask</span>
@@ -501,7 +603,7 @@ export function SearchEverywhere() {
                   >
                     <span className="search-item-icon">{item.icon}</span>
                     <span className="search-item-label">
-                      <Highlighted text={item.label} positions={item.positions} />
+                      {item.replace ? <ReplacedLine match={item.replace} /> : <Highlighted text={item.label} positions={item.positions} />}
                     </span>
                     {item.detail && <span className="search-item-detail">{item.detail}</span>}
                     {item.hint && <span className="kbd">{item.hint}</span>}
@@ -513,7 +615,7 @@ export function SearchEverywhere() {
         </div>
         {mode === 'text' && selected?.preview && <TextPreview {...selected.preview} />}
         <div className="search-foot">
-          {TABBED.has(mode) && <span><span className="kbd">Tab</span> next tab</span>}
+          {TABBED.has(mode) && <span><span className="kbd">Tab</span> {showReplace ? 'to Replace' : 'next tab'}</span>}
           <span><span className="kbd">↑↓</span> move</span>
           <span><span className="kbd">Enter</span> open</span>
           <span><span className="kbd">Esc</span> close</span>

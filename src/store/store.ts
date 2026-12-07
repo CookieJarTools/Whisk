@@ -101,7 +101,8 @@ interface State {
   markdownMode: MarkdownMode
   markdownText: Record<string, string>
   servers: Record<string, { state: ServerState; message?: string }>
-  palette: { open: boolean; mode: SearchMode; query: string }
+  /** `replace` shows the Replace field on the Text tab. */
+  palette: { open: boolean; mode: SearchMode; query: string; replace: boolean }
   menu: { x: number; y: number; items: MenuItem[] } | null
   toasts: Toast[]
   showHidden: boolean
@@ -133,7 +134,8 @@ interface State {
   setMarkdownMode(mode: MarkdownMode): void
   setMarkdownText(path: string, text: string): void
   setServer(key: string, state: ServerState, message?: string): void
-  openPalette(mode?: SearchMode, query?: string): void
+  openPalette(mode?: SearchMode, query?: string, replace?: boolean): void
+  setPaletteReplace(replace: boolean): void
   closePalette(): void
   openMenu(x: number, y: number, items: MenuItem[]): void
   closeMenu(): void
@@ -190,7 +192,7 @@ export const useStore = create<State>((set, get) => ({
   markdownMode: 'split',
   markdownText: {},
   servers: {},
-  palette: { open: false, mode: 'all', query: '' },
+  palette: { open: false, mode: 'all', query: '', replace: false },
   menu: null,
   toasts: [],
   showHidden: loadJson<boolean>(HIDDEN_KEY, false),
@@ -322,7 +324,8 @@ export const useStore = create<State>((set, get) => ({
   setMarkdownMode: (mode) => set({ markdownMode: mode }),
   setMarkdownText: (path, text) => set((s) => ({ markdownText: { ...s.markdownText, [path]: text } })),
   setServer: (key, state, message) => set((s) => ({ servers: { ...s.servers, [key]: { state, message } } })),
-  openPalette: (mode = 'all', query = '') => set({ palette: { open: true, mode, query } }),
+  openPalette: (mode = 'all', query = '', replace = false) => set({ palette: { open: true, mode, query, replace } }),
+  setPaletteReplace: (replace) => set((s) => ({ palette: { ...s.palette, replace } })),
   closePalette: () => set((s) => ({ palette: { ...s.palette, open: false } })),
   openMenu: (x, y, items) => set({ menu: { x, y, items } }),
   closeMenu: () => set({ menu: null }),

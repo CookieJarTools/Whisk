@@ -81,7 +81,7 @@ EOF
 
 **Suggestions, errors and quick fixes.** Completion, hover docs, errors, go to definition, find usages and rename come from [language servers](#language-servers), which Whisk installs for you. Press Alt+Enter on a problem for fixes and refactorings, like adding a missing `using` or extracting a method.
 
-**Search like Rider.** Tap Shift twice to search types, files, methods, actions and text across the whole project, with a preview as you type.
+**Search like Rider.** Tap Shift twice to search types, files, methods, actions and text across the whole project, with a preview as you type. Ctrl+Shift+R replaces text across the project: you see every change first, untick any you don't want, and open a file's before and after side by side.
 
 **Git.** Marks in the gutter show what changed since the last commit; click one to see what was there or roll it back. Turn on blame to see who changed each line. The **Commit** view lists your changes with a checkbox each, so you can commit just some of them, then push. Pull, push and switching branches are on the branch in the status bar.
 
@@ -181,7 +181,7 @@ These are the defaults in the Whisk keymap. Change any of them in **Settings ›
 | Shortcut | Does |
 |---|---|
 | Shift Shift | Search everywhere |
-| Ctrl+Shift+F | Find in files |
+| Ctrl+Shift+F / Ctrl+Shift+R | Find / replace in files |
 | Ctrl+P | Go to file |
 | Ctrl+N | Go to type |
 | Ctrl+F12 | File structure |

@@ -45,6 +45,52 @@ export interface SearchResult {
   truncated: boolean
 }
 
+/** The text an editor holds for a file, saved or not. */
+export interface EditorText {
+  path: string
+  text: string
+}
+
+export interface ReplaceMatch {
+  /** 1-based. */
+  line: number
+  /** UTF-16 column and length of the match within the line. */
+  col: number
+  len: number
+  /** The line around the match: what's before it (without the indent) and after it, shortened, and the match whole. */
+  before: string
+  found: string
+  after: string
+  /** What the match becomes, with any `$1` or `${name}` filled in. */
+  replacement: string
+}
+
+export interface FileReplacements {
+  path: string
+  /** A hash of the file the matches were found in, or null when they were found in its editor's text. */
+  hash: string | null
+  matches: ReplaceMatch[]
+}
+
+export interface ReplacePreview {
+  files: FileReplacements[]
+  truncated: boolean
+}
+
+/** A file that isn't open, to change: its hash in the preview, and which of its matches to replace, by index. */
+export interface ReplaceChoice {
+  path: string
+  hash: string
+  picked: number[]
+}
+
+export interface ReplaceDone {
+  path: string
+  replaced: number
+  /** Why the file was left as it was, when it was: "changed on disk since the preview", say. */
+  leftOut: string | null
+}
+
 export interface IndexedSymbol {
   name: string
   kind: 'type' | 'function'
@@ -162,6 +208,12 @@ export const ipc = {
   killCommand: (id: number) => invoke<void>('kill_command', { id }),
   refreshPath: () => invoke<void>('refresh_path'),
   searchProject: (options: SearchOptions) => invoke<SearchResult>('search_project', { options }),
+  /** What Replace in Files would do; open files are searched in the `editors` texts given rather than on disk. */
+  replacePreview: (options: SearchOptions, replacement: string, editors: EditorText[]) =>
+    invoke<ReplacePreview>('replace_preview', { options, replacement, editors }),
+  /** Makes the picked replacements in files that aren't open, leaving out any that changed since the preview. */
+  replaceInFiles: (options: SearchOptions, replacement: string, files: ReplaceChoice[]) =>
+    invoke<ReplaceDone[]>('replace_in_files', { options, replacement, files }),
   indexSymbols: (root: string) => invoke<IndexedSymbol[]>('index_symbols', { root }),
   listReleases: () => invoke<Release[]>('list_releases'),
   checkUpdate: (tag?: string) => invoke<UpdateInfo | null>('check_update', { tag: tag ?? null }),

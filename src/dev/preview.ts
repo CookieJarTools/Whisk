@@ -4,6 +4,7 @@
  * checked without the desktop app. Not part of the built app.
  */
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
+import { textAfter } from '../editor/replacePicks'
 
 const SEP = '\\'
 const ROOT = `C:${SEP}Sample`
@@ -75,6 +76,38 @@ function versionOf(path: string) {
   remove: (path: string) => void delete files[path]
 }
 
+interface SampleSearch {
+  query: string
+  caseSensitive: boolean
+  wholeWord: boolean
+  regex: boolean
+}
+
+/** Find and Replace in Files over the sample's files, with JavaScript's regular expressions standing in for Rust's. */
+function sampleRegex(o: SampleSearch) {
+  let source = o.regex ? o.query : o.query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  if (o.wholeWord) source = `\\b(?:${source})\\b`
+  return new RegExp(source, o.caseSensitive ? 'g' : 'gi')
+}
+
+function sampleReplacements(text: string, o: SampleSearch, replacement: string) {
+  const re = sampleRegex(o)
+  return text.split('\n').flatMap((raw, i) => {
+    const line = raw.replace(/\r$/, '')
+    return [...line.matchAll(re)]
+      .filter((m) => m[0])
+      .map((m) => ({
+        line: i + 1,
+        col: m.index,
+        len: m[0].length,
+        before: line.slice(0, m.index).trimStart(),
+        found: m[0],
+        after: line.slice(m.index + m[0].length).trimEnd(),
+        replacement: o.regex ? m[0].replace(new RegExp(re.source, re.flags.replace('g', '')), replacement) : replacement
+      }))
+  })
+}
+
 function listDir(path: string) {
   const prefix = path.endsWith(SEP) ? path : path + SEP
   const out = new Map<string, { name: string; path: string; is_dir: boolean }>()
@@ -144,7 +177,28 @@ const handlers: Record<string, (args: any) => unknown> = {
   path_state: (a) => (files[a.path] !== undefined || a.path === ROOT || Object.keys(files).some((f) => f.startsWith(a.path + SEP)) ? 'used' : 'missing'),
   list_files: () => Object.keys(files),
   find_type_definitions: () => [],
-  search_project: () => ({ matches: [], truncated: false }),
+  search_project: ({ options: o }) => {
+    const matches = Object.entries(files).flatMap(([path, text]) =>
+      sampleReplacements(text, o, '').map((m) => ({ path, line: m.line, col: m.col, len: m.len, text: text.split('\n')[m.line - 1] }))
+    )
+    return { matches, filesWithMatches: new Set(matches.map((m) => m.path)).size, truncated: false }
+  },
+  replace_preview: ({ options: o, replacement, editors }) => ({
+    files: Object.entries(files)
+      .map(([path, text]) => {
+        const editor = editors.find((e: { path: string }) => e.path === path)
+        return { path, hash: editor ? null : versionOf(path).hash, matches: sampleReplacements(editor?.text ?? text, o, replacement) }
+      })
+      .filter((f) => f.matches.length),
+    truncated: false
+  }),
+  replace_in_files: ({ options: o, replacement, files: chosen }) =>
+    chosen.map((c: { path: string; hash: string; picked: number[] }) => {
+      if (files[c.path] === undefined) return { path: c.path, replaced: 0, leftOut: 'was deleted since the preview' }
+      if (versionOf(c.path).hash !== c.hash) return { path: c.path, replaced: 0, leftOut: 'changed on disk since the preview' }
+      files[c.path] = textAfter(files[c.path], sampleReplacements(files[c.path], o, replacement), c.picked)
+      return { path: c.path, replaced: c.picked.length, leftOut: null }
+    }),
   index_symbols: () => [],
   which_program: () => null,
   plugins_dir: () => 'C:/Users/preview/.whisk/plugins',
