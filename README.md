@@ -103,6 +103,9 @@ Open a Unity project in Whisk and click **Set up Unity** in the bar that appears
 
 - Whisk becomes Unity's script editor. Double-click a script or a console error in Unity and it opens in Whisk at that line, in the window you already have open.
 - C# suggestions, errors and go to definition work across all your assemblies.
+- Scripts know Unity's messages. Between a MonoBehaviour's methods, start typing one (`Upd`, say) and Whisk suggests `Update`, says when Unity calls it and writes the whole method. Alt+Enter on the class, **Generate event method…**, lists the ones it doesn't have yet. ScriptableObjects, editors, editor windows, asset postprocessors, UI components and StateMachineBehaviours get theirs too, and so do your own base classes in between.
+- A small **U** in the gutter marks the methods Unity calls, so they're not mistaken for unused code. Hover it to see when Unity calls them.
+- Microsoft's [Unity analyzers](https://github.com/microsoft/Microsoft.Unity.Analyzers) check your scripts as you type: an empty `Update`, comparing tags with `==` and the like.
 - To debug, pick **Unity Editor** in the box at the top and press the bug button while the project is open in Unity. Whisk switches Unity to Debug mode for the session and attaches. Set breakpoints, press Play, and Whisk stops on them. Stop detaches and leaves Unity running.
 
 Set-up adds a small package to the project (`Packages/com.cookiejar.ide.whisk`). Commit it and your team gets the same set-up. Unity's script editor choice is per computer, so each person picks Whisk once: the bar in Whisk does it for them, or **Preferences › External Tools** in Unity.
@@ -124,6 +127,8 @@ While a game or the editor runs, the status bar says so, and two tabs appear in 
 
 - **Profiler** shows each frame's CPU and GPU time as a chart, the CPU's samples as a tree (or added up by name, wherever they ran), and the GPU's passes. Each has its mean, least and slowest over the last 60 frames, or the last 300, or all. The least is the one to compare: other programs only ever add time. Click a frame on the chart to see it alone, and double-click a sample to open its code. Frames are only taken while the Profiler is open, so a game you're not watching runs at full speed. **Save** keeps the frames in `.voxear/Profiles`, and **Profile a render** renders the project offscreen with everything timed and shows the result.
 - **Engine log** shows the game's or the editor's log, with warnings and errors in colour. A line from a script opens at its file and line.
+
+Scripts know Voxear's events too. In a Behaviour, a system, an editor window or side bar item, a drawer or inspector, or block rules, completion offers the events the base class has, with the right signature and `override`, and Alt+Enter on the class, **Generate event method…**, lists the ones not written yet. A small **V** in the gutter marks the methods Voxear calls.
 
 **⏱ Time it** above each method and function, in C# and in the engine's Rust, adds a temporary profiler scope to it, so it gets a row of its own in the Profiler; click it again to take it out. **Voxear: Remove temporary profiler scopes** takes them all out before you commit.
 

@@ -2,6 +2,8 @@ import { forEachDiagnostic, setDiagnostics, type Diagnostic } from '@codemirror/
 import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view'
 import { LSPPlugin, type LSPClientExtension } from '@codemirror/lsp-client'
 import type { ServerDiagnostic } from '../lsp/codeActions'
+import { UNUSED_CODES } from '../editor/eventMethods'
+import { calledByEngineAt } from '../editor/eventMethodsExtension'
 
 /**
  * Whisk's lint rules and the language server both report problems, but
@@ -56,9 +58,15 @@ export function projectDidNotLoad(items: { code?: unknown; message?: string }[])
   return items.some((d) => String(d.code) === 'CS0518' && !!d.message?.includes('System.Object'))
 }
 
+/** "Unused" and "could be static" are wrong for a method a game engine calls by itself, like Unity's Update. */
+function calledByEngine(view: EditorView, diagnostic: ServerDiagnostic): boolean {
+  const code = String((diagnostic.lsp as { code?: unknown } | undefined)?.code ?? '')
+  return UNUSED_CODES.has(code) && calledByEngineAt(view.state, diagnostic.from)
+}
+
 /** The server's errors for a file, or one warning in their place when they're all wrong. */
 function serverDiagnostics(view: EditorView, plugin: LspPlugin, items: any[]): Diagnostic[] {
-  if (!projectDidNotLoad(items)) return items.map((item) => toDiagnostic(item, plugin))
+  if (!projectDidNotLoad(items)) return items.map((item) => toDiagnostic(item, plugin)).filter((d) => !calledByEngine(view, d))
   return [
     {
       from: 0,

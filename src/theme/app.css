@@ -830,6 +830,9 @@ button.sb-item:hover {
   z-index: 60;
   min-width: 210px;
   max-width: 360px;
+  /* Long lists, like a MonoBehaviour's event methods, scroll inside the window. */
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   padding: 4px;
   background: var(--elevated);
   border: 1px solid var(--border-strong);

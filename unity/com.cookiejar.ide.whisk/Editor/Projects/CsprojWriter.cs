@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security;
 using System.Text;
 using UnityEditor.Compilation;
+using UnityEditor.PackageManager;
 
 namespace CookieJarTools.Whisk.Editor.Projects
 {
@@ -17,6 +18,8 @@ namespace CookieJarTools.Whisk.Editor.Projects
 	{
 		private const string DefaultLanguageVersion = "9.0";
 
+		private const string AnalyzersFolder = "Analyzers~";
+
 		public static string Write(Assembly assembly, HashSet<string> owned, string root)
 		{
 			var xml = new StringBuilder();
@@ -26,10 +29,23 @@ namespace CookieJarTools.Whisk.Editor.Projects
 			AppendProperties(xml, assembly);
 			AppendItems(xml, "Compile", assembly.sourceFiles.Select(f => Relative(root, f)));
 			AppendReferences(xml, assembly, owned, root);
-			AppendItems(xml, "Analyzer", assembly.compilerOptions.RoslynAnalyzerDllPaths.Select(p => Relative(root, p)));
+			var analyzers = assembly.compilerOptions.RoslynAnalyzerDllPaths.Concat(IdeAnalyzers());
+			AppendItems(xml, "Analyzer", analyzers.Select(p => Relative(root, p)));
 			xml.AppendLine("  <Import Project=\"$(MSBuildToolsPath)\\Microsoft.CSharp.targets\" />");
 			xml.AppendLine("</Project>");
 			return xml.ToString();
+		}
+
+		/// <summary>
+		/// Microsoft's Unity analyzers, which Whisk keeps in this package's Analyzers~ folder, a folder Unity
+		/// itself skips, so they reach language servers but never Unity's own compiler. They know which methods
+		/// Unity calls, so a server that runs analyzers stops calling Update unused and flags Unity mistakes.
+		/// </summary>
+		private static IEnumerable<string> IdeAnalyzers()
+		{
+			var package = PackageInfo.FindForAssembly(typeof(CsprojWriter).Assembly);
+			var folder = package == null ? null : Path.Combine(package.resolvedPath, AnalyzersFolder);
+			return folder != null && Directory.Exists(folder) ? Directory.GetFiles(folder, "*.dll") : Enumerable.Empty<string>();
 		}
 
 		private static void AppendProperties(StringBuilder xml, Assembly assembly)

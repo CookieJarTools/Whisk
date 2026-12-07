@@ -3,6 +3,7 @@ import { forEachDiagnostic, type Action as LintAction, type Diagnostic } from '@
 import { LSPPlugin, type LSPClientExtension } from '@codemirror/lsp-client'
 import { useStore, type MenuItem } from '../store/store'
 import { applyWorkspaceEdit, type WorkspaceEdit } from './edits'
+import { eventMethodFixes } from '../editor/eventMethodsExtension'
 
 /**
  * Alt+Enter: quick fixes for the problems on the cursor's line, and the
@@ -134,16 +135,19 @@ async function runAction(view: EditorView, action: CodeAction) {
 /** Opens the Alt+Enter menu at the cursor. */
 export function showQuickFixes(view: EditorView): boolean {
   const near = diagnosticsNear(view)
-  const lintItems: MenuItem[] = near.flatMap(({ diagnostic, from, to }) =>
-    (diagnostic.actions ?? []).map((a: LintAction) => ({
-      label: a.name,
-      hint: diagnostic.message.length > 40 ? diagnostic.message.slice(0, 38) + '…' : diagnostic.message,
-      onSelect: () => a.apply(view, from, to)
-    }))
-  )
   const head = view.coordsAtPos(view.state.selection.main.head)
   const x = head?.left ?? 200
   const y = (head?.bottom ?? 200) + 4
+  const lintItems: MenuItem[] = [
+    ...near.flatMap(({ diagnostic, from, to }) =>
+      (diagnostic.actions ?? []).map((a: LintAction) => ({
+        label: a.name,
+        hint: diagnostic.message.length > 40 ? diagnostic.message.slice(0, 38) + '…' : diagnostic.message,
+        onSelect: () => a.apply(view, from, to)
+      }))
+    ),
+    ...eventMethodFixes(view, x, y)
+  ]
   const hasServer = !!LSPPlugin.get(view)?.client.serverCapabilities?.codeActionProvider
   const open = useStore.getState().openMenu
 
