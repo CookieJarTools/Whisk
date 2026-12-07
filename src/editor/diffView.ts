@@ -7,18 +7,19 @@ import { editorTheme } from './theme'
 
 /**
  * Two texts side by side with changes highlighted and long unchanged runs
- * folded away, as in Rider's diff viewer. Both sides are read-only.
+ * folded away, as in Rider's diff viewer. Both sides are read-only, except the
+ * right side of a proposed change, which can be edited before accepting it.
  */
 export function createDiffView(spec: DiffSpec, title: string, parent: HTMLElement): MergeView {
   const lang = languageFor(spec.path ?? title)
   const languages = [new Compartment(), new Compartment()]
-  const side = (doc: string, compartment: Compartment): { doc: string; extensions: Extension[] } => ({
+  const side = (doc: string, compartment: Compartment, editable = false): { doc: string; extensions: Extension[] } => ({
     doc,
     extensions: [
       lineNumbers(),
       highlightSpecialChars(),
-      EditorState.readOnly.of(true),
-      EditorView.editable.of(false),
+      EditorState.readOnly.of(!editable),
+      EditorView.editable.of(editable),
       EditorState.tabSize.of(4),
       editorTheme,
       compartment.of([])
@@ -26,7 +27,7 @@ export function createDiffView(spec: DiffSpec, title: string, parent: HTMLElemen
   })
   const view = new MergeView({
     a: side(spec.left, languages[0]),
-    b: side(spec.right, languages[1]),
+    b: side(spec.right, languages[1], !!spec.review),
     parent,
     gutter: true,
     highlightChanges: true,

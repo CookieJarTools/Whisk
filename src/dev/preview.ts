@@ -456,6 +456,12 @@ handlers.lsp_send = (a: { id: number; message: string }) => {
   }
 }
 
+// Whisk listening for Claude Code, with no session connected yet.
+handlers.claude_code_start = () => 41234
+handlers.claude_code_stop = () => null
+handlers.claude_code_reply = () => null
+handlers.claude_code_notify = () => null
+
 /** Lets later features add their own stand-in commands. */
 export function mockCommand(name: string, handler: (args: any) => unknown) {
   handlers[name] = handler

@@ -26,6 +26,7 @@ import { debugSelected } from '../components/RunWidget'
 import { rerunTests, runTests, useTests } from '../tests/runner'
 import { isDebugging, isPaused, pause, restartDebugging, resume, stepInto, stepOut, stepOver, stopDebugging, useDebug } from '../debug/session'
 import { editAtCursor, toggleAtCursor } from '../debug/breakpoints'
+import { mentionSelection } from '../claudeCode/connection'
 
 /** Something a shortcut can trigger. Plugin commands become actions too (see keymap.ts). */
 export interface Action {
@@ -128,6 +129,7 @@ export const BUILT_IN_ACTIONS: Action[] = [
   { id: 'app.actions', title: 'Find action', category: 'General', run: () => store().openPalette('actions') },
   { id: 'app.openFolder', title: 'Open folder…', category: 'General', run: pickFolder },
   { id: 'app.newProject', title: 'New project…', category: 'General', run: () => store().setWizardOpen(true) },
+  { id: 'claude.mention', title: 'Mention the selection in Claude Code', category: 'General', editor: true, run: mentionSelection },
   { id: 'explorer.hidden', title: 'Show / hide hidden files', category: 'Layout', run: () => store().setShowHidden(!store().showHidden) },
   { id: 'explorer.refresh', title: 'Refresh explorer', category: 'Layout', run: () => store().refreshTree() },
 

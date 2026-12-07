@@ -46,6 +46,8 @@ npm run tauri dev -- -- -- <folder> [file…]
 | `src/lint` | Whisk's lint rules (`rules.ts`), their config and the project `.whisk/lint.json`, and merging with language-server errors |
 | `src/keymap` | Actions, keymap presets and the shortcut handler |
 | `src/plugins` | The plugin API and host, and the Claude plugin |
+| `src/claudeCode` | Whisk as Claude Code's IDE: answering its tools (`tools.ts`), its proposed edits as diffs (`proposals.ts`), the selection it's told about |
+| `src-tauri/src/claude_code.rs` | The WebSocket server Claude Code connects to, and its lock file in `~/.claude/ide`. `cargo test --lib talks_to_a_real_claude_code -- --ignored --nocapture` with `WHISK_CLAUDE_FOLDER` set to a scratch folder listens like Whisk does, so `claude` run there with `CLAUDE_CODE_SSE_PORT` set to the printed port connects to it |
 | `src/updates` | Checking for, downloading and installing updates |
 | `src/wizard` | New Project templates |
 | `src/components` | The interface |

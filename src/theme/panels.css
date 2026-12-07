@@ -928,6 +928,30 @@
   min-height: 0;
   overflow: auto;
 }
+.diff-review {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 6px 12px 6px 14px;
+  background: var(--accent-dim);
+  border-bottom: 1px solid var(--accent-line);
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.diff-review > span {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+}
+.diff-review > svg {
+  color: var(--accent-hover);
+  flex-shrink: 0;
+}
+.diff-review .btn {
+  height: 24px;
+  white-space: nowrap;
+}
 .diff-body .cm-mergeView {
   height: 100%;
 }

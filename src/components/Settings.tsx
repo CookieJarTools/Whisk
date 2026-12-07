@@ -123,17 +123,26 @@ function Claude() {
     ide.settings.set('claude.target', t)
     setTarget(t)
   }
+  const s = useSettings()
   return (
-    <Row title="Send code to" hint="Where “Ask Claude” goes. Claude Code needs the `claude` command on PATH.">
-      <div className="seg">
-        <button className={target === 'desktop' ? 'on' : ''} onClick={() => choose('desktop')}>
-          Desktop app
-        </button>
-        <button className={target === 'code' ? 'on' : ''} onClick={() => choose('code')}>
-          Claude Code
-        </button>
-      </div>
-    </Row>
+    <>
+      <Row title="Send code to" hint="Where “Ask Claude” goes. Claude Code needs the `claude` command on PATH, and runs in Whisk’s terminal.">
+        <div className="seg">
+          <button className={target === 'desktop' ? 'on' : ''} onClick={() => choose('desktop')}>
+            Desktop app
+          </button>
+          <button className={target === 'code' ? 'on' : ''} onClick={() => choose('code')}>
+            Claude Code
+          </button>
+        </div>
+      </Row>
+      <Row
+        title="Connect Claude Code to Whisk"
+        hint="Claude Code run in Whisk’s terminal shows its edits here as diffs to accept or reject, sees the file and selection you’re on, and reads Whisk’s problems, as it does with VS Code."
+      >
+        <Toggle on={s.claudeCode} onChange={(v) => s.set({ claudeCode: v })} />
+      </Row>
+    </>
   )
 }
 

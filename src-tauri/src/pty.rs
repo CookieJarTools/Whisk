@@ -106,6 +106,9 @@ fn start(
             None => cmd.env_remove(key),
         }
     }
+    for (key, value) in crate::claude_code::terminal_env() {
+        cmd.env(key, value);
+    }
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     for (k, v) in launch.env {

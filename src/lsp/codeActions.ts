@@ -4,6 +4,9 @@ import { LSPPlugin, type LSPClientExtension } from '@codemirror/lsp-client'
 import { useStore, type MenuItem } from '../store/store'
 import { applyWorkspaceEdit, type WorkspaceEdit } from './edits'
 import { eventMethodFixes } from '../editor/eventMethodsExtension'
+import { getProblemActions, ide } from '../plugins/host'
+import { lensPath } from '../editor/codeLens'
+import { toProblemInfo } from '../editor/symbolInfo'
 
 /**
  * Alt+Enter: quick fixes for the problems on the cursor's line, and the
@@ -132,6 +135,30 @@ async function runAction(view: EditorView, action: CodeAction) {
   }
 }
 
+/** How many of the problems near the cursor get plugin entries. */
+const MAX_PROBLEMS = 3
+
+const shorten = (message: string) => (message.length > 40 ? message.slice(0, 38) + '…' : message)
+
+/** An entry for each plugin problem action (such as "Ask Claude about this error") on each problem near the cursor. */
+function problemItems(view: EditorView, near: ReturnType<typeof diagnosticsNear>): MenuItem[] {
+  const actions = getProblemActions()
+  if (actions.length === 0) return []
+  const path = view.state.facet(lensPath)
+  const seen = new Set<string>()
+  const items: MenuItem[] = []
+  for (const { diagnostic, from } of near) {
+    if (seen.has(diagnostic.message) || seen.size === MAX_PROBLEMS) continue
+    seen.add(diagnostic.message)
+    const problem = toProblemInfo(view.state, path, diagnostic, from)
+    for (const action of actions) {
+      const label = typeof action.label === 'function' ? action.label(problem) : action.label
+      items.push({ label, hint: shorten(diagnostic.message), onSelect: () => void action.run(problem, ide) })
+    }
+  }
+  return items
+}
+
 /** Opens the Alt+Enter menu at the cursor. */
 export function showQuickFixes(view: EditorView): boolean {
   const near = diagnosticsNear(view)
@@ -142,7 +169,7 @@ export function showQuickFixes(view: EditorView): boolean {
     ...near.flatMap(({ diagnostic, from, to }) =>
       (diagnostic.actions ?? []).map((a: LintAction) => ({
         label: a.name,
-        hint: diagnostic.message.length > 40 ? diagnostic.message.slice(0, 38) + '…' : diagnostic.message,
+        hint: shorten(diagnostic.message),
         onSelect: () => a.apply(view, from, to)
       }))
     ),
@@ -151,9 +178,12 @@ export function showQuickFixes(view: EditorView): boolean {
   const hasServer = !!LSPPlugin.get(view)?.client.serverCapabilities?.codeActionProvider
   const open = useStore.getState().openMenu
 
-  if (hasServer) open(x, y, [...lintItems, { type: 'header', label: 'Asking the language server…' }])
+  const problems = problemItems(view, near)
+  const atEnd = (menu: MenuItem[]): MenuItem[] => (problems.length && menu.length ? [...menu, { type: 'divider' }, ...problems] : [...menu, ...problems])
+
+  if (hasServer) open(x, y, atEnd([...lintItems, { type: 'header', label: 'Asking the language server…' }]))
   void serverActions(view).then((items) => {
-    const menu: MenuItem[] = [...lintItems]
+    let menu: MenuItem[] = [...lintItems]
     let group: Group | null = null
     for (const { group: g, action } of orderActions(items)) {
       if (g !== group) {
@@ -163,6 +193,7 @@ export function showQuickFixes(view: EditorView): boolean {
       }
       menu.push({ label: action.isPreferred ? `★ ${action.title}` : action.title, onSelect: () => void runAction(view, action) })
     }
+    menu = atEnd(menu)
     // Don't reopen a menu the user already closed.
     if (hasServer && !useStore.getState().menu) return
     if (menu.length) open(x, y, menu)

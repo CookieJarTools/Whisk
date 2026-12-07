@@ -1,4 +1,5 @@
 mod appimage;
+mod claude_code;
 mod fs;
 mod git;
 mod lsp;
@@ -34,6 +35,7 @@ pub fn run() {
         .manage(lsp::LspState::default())
         .manage(pty::PtyState::default())
         .manage(voxear::VoxearState::default())
+        .manage(claude_code::ClaudeCodeState::default())
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
             fs::read_text,
@@ -85,7 +87,18 @@ pub fn run() {
             voxear::voxear_call,
             voxear::voxear_link,
             voxear::voxear_engine,
+            claude_code::claude_code_start,
+            claude_code::claude_code_stop,
+            claude_code::claude_code_reply,
+            claude_code::claude_code_notify,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Whisk");
+        .build(tauri::generate_context!())
+        .expect("error while running Whisk")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                // Claude Code would otherwise offer a Whisk that's gone, until it notices.
+                app.state::<claude_code::ClaudeCodeState>().shutdown();
+            }
+        });
 }

@@ -1,15 +1,17 @@
 import { create } from 'zustand'
-import type { CommandDef, IdeApi, IdePlugin, PluginContext, SymbolAction } from './api'
+import type { CommandDef, IdeApi, IdePlugin, PluginContext, ProblemAction, SymbolAction } from './api'
 import { gatherContext } from './context'
 import { ipc } from '../lib/ipc'
-import { joinPath } from '../lib/paths'
+import { baseName, joinPath } from '../lib/paths'
 import { useStore } from '../store/store'
 import { allViews, getView } from '../editor/views'
 import { scopeField, symbolForActions } from '../editor/scopes'
 import { toSymbolInfo } from '../editor/symbolInfo'
 import { refreshLenses } from '../editor/codeLens'
+import { openTerminal } from '../terminal/terminals'
 
 const actions: SymbolAction[] = []
+const problemActions: ProblemAction[] = []
 const commands: CommandDef[] = []
 export interface LoadedPlugin {
   id: string
@@ -21,6 +23,7 @@ export interface LoadedPlugin {
 export const usePlugins = create<{ loaded: LoadedPlugin[] }>(() => ({ loaded: [] }))
 
 export const getSymbolActions = (): readonly SymbolAction[] => actions
+export const getProblemActions = (): readonly ProblemAction[] => problemActions
 export const getCommands = (): readonly CommandDef[] => commands
 export const getLoadedPlugins = () => usePlugins.getState().loaded
 
@@ -66,7 +69,10 @@ export const ide: IdeApi = {
   shell: {
     openUrl: (url) => ipc.openExternal(url),
     which: (program) => ipc.which(program),
-    runInTerminal: (cwd, args) => ipc.openInTerminal(cwd, args),
+    runInTerminal: async (cwd, [program, ...args]) => {
+      // Whisk's own terminal, so that Claude Code started there connects to Whisk.
+      await openTerminal({ title: baseName(program), cwd, program, args })
+    },
     writeTemp: (name, content) => ipc.writeTemp(name, content)
   },
   settings: {
@@ -94,6 +100,9 @@ function contextFor(pluginId: string): PluginContext {
     registerSymbolAction(action) {
       actions.push({ ...action, id: `${pluginId}.${action.id}` })
       refreshAllLenses()
+    },
+    registerProblemAction(action) {
+      problemActions.push({ ...action, id: `${pluginId}.${action.id}` })
     },
     registerCommand(command) {
       commands.push({ ...command, id: `${pluginId}.${command.id}` })

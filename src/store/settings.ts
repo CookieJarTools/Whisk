@@ -38,6 +38,8 @@ export interface Settings {
   customDebuggers: CustomDebugger[]
   /** The Voxear engine's `vox` picked by hand, for projects Whisk can't find one for; empty to find it. */
   voxearEngine: string
+  /** Let Claude Code connect to Whisk as its IDE, as it does to VS Code. */
+  claudeCode: boolean
 }
 
 interface SettingsStore extends Settings {
@@ -68,7 +70,8 @@ export const DEFAULT_SETTINGS: Settings = {
   formatOnSave: false,
   stickyHeader: true,
   customDebuggers: [],
-  voxearEngine: ''
+  voxearEngine: '',
+  claudeCode: true
 }
 
 export const FONT_SIZES = { min: 10, max: 20, step: 0.5 }
@@ -95,8 +98,8 @@ function save(settings: Settings) {
 }
 
 function pick(s: SettingsStore): Settings {
-  const { hideTitleBar, hideExplorer, editorFontSize, wordWrap, scopeRails, codeLens, keymapPreset, keyOverrides, customServers, autoUpdate, prereleases, lint, reopenFiles, autoSaveOnBlur, autoSaveIdle, autoSaveIdleSeconds, formatOnSave, stickyHeader, customDebuggers, voxearEngine } = s
-  return { hideTitleBar, hideExplorer, editorFontSize, wordWrap, scopeRails, codeLens, keymapPreset, keyOverrides, customServers, autoUpdate, prereleases, lint, reopenFiles, autoSaveOnBlur, autoSaveIdle, autoSaveIdleSeconds, formatOnSave, stickyHeader, customDebuggers, voxearEngine }
+  const { hideTitleBar, hideExplorer, editorFontSize, wordWrap, scopeRails, codeLens, keymapPreset, keyOverrides, customServers, autoUpdate, prereleases, lint, reopenFiles, autoSaveOnBlur, autoSaveIdle, autoSaveIdleSeconds, formatOnSave, stickyHeader, customDebuggers, voxearEngine, claudeCode } = s
+  return { hideTitleBar, hideExplorer, editorFontSize, wordWrap, scopeRails, codeLens, keymapPreset, keyOverrides, customServers, autoUpdate, prereleases, lint, reopenFiles, autoSaveOnBlur, autoSaveIdle, autoSaveIdleSeconds, formatOnSave, stickyHeader, customDebuggers, voxearEngine, claudeCode }
 }
 
 export const useSettings = create<SettingsStore>((set, get) => ({

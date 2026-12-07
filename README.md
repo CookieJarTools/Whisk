@@ -145,6 +145,17 @@ Above each method and class there's a small row of links:
 
 The same options are in the right-click menu, and Ctrl+Alt+A asks about the code at the cursor. By default they open the Claude desktop app with your code filled in. To use Claude Code in a terminal instead, change it in **Settings › Claude**.
 
+On an error or warning, press Alt+Enter and choose **✦ Ask Claude about this error**. Claude gets the error, the code around it and the same related code as **+ context**, and is asked what causes it and how to fix it.
+
+**Claude Code.** Run `claude` in Whisk's terminal and it connects to Whisk as its IDE, the way it does to VS Code, with no setup. Started in another terminal in the project folder, it connects when you type `/ide` and choose Whisk. Then:
+
+- Its edits open in Whisk as diffs. Choose **Accept** or **Reject**; you can change its version before accepting it. Closing the tab rejects it.
+- It sees the file you're in and what you've selected, so you can ask about "this".
+- It reads the errors and warnings Whisk shows, and checks whether its edits caused new ones.
+- **Mention the selection in Claude Code** (in Find action, or from the Claude Code item in the status bar) puts the selected lines into its prompt.
+
+The Claude Code item in the status bar shows whether it's connected. To turn the connection off, use **Settings › Claude**. Whisk listens only on your own computer, and turns away anything without the key it leaves for Claude Code in `~/.claude/ide`.
+
 ## Run, test and debug
 
 **Running.** Pick what to run from the box at the top right and press ▶. Whisk finds the usual things on its own: .NET apps, the scripts in `package.json`, `cargo run`, `go run .` and Python entry points. **Current file** runs whatever file is open. Output appears in the **Run** tab at the bottom.

@@ -1,4 +1,4 @@
-import { useStore } from '../store/store'
+import { useStore, type MenuItem } from '../store/store'
 import { languageFor } from '../lib/languages'
 import { serverFor } from '../lsp/servers'
 import { openPluginsFolder, usePlugins } from '../plugins/host'
@@ -10,6 +10,8 @@ import { installUpdate, useUpdates } from '../updates/updates'
 import { useGit } from '../git/store'
 import { openBranchMenu } from '../git/menu'
 import { VoxearChip } from './VoxearPanels'
+import { mentionSelection, useClaudeCode } from '../claudeCode/connection'
+import { openTerminal } from '../terminal/terminals'
 
 export function StatusBar() {
   const active = useStore((s) => s.active)
@@ -56,6 +58,7 @@ export function StatusBar() {
       )}
       <div className="sb-spacer" />
       <VoxearChip />
+      <ClaudeCodeChip />
       <BranchChip />
       {update && (
         <button className="sb-item sb-update" title="Restart Whisk to install the update" onClick={() => installUpdate()}>
@@ -96,6 +99,42 @@ function BranchChip() {
       {busy ?? status.branch ?? 'detached'}
       {!busy && status.ahead > 0 && <span className="sb-ab">↑{status.ahead}</span>}
       {!busy && status.behind > 0 && <span className="sb-ab">↓{status.behind}</span>}
+    </button>
+  )
+}
+
+/** Whether Claude Code is connected to Whisk; shown while Whisk is listening for it. */
+function ClaudeCodeChip() {
+  const listening = useClaudeCode((s) => s.port !== null)
+  const clients = useClaudeCode((s) => s.clients)
+  if (!listening) return null
+  const connected = clients > 0
+  const openMenu = (x: number, y: number) => {
+    const items: MenuItem[] = [
+      { type: 'header', label: connected ? (clients === 1 ? 'Claude Code is connected' : `${clients} Claude Code sessions are connected`) : 'Claude Code isn’t connected' },
+      { label: 'Start Claude Code in a terminal', onSelect: () => void openTerminal({ title: 'Claude Code', program: 'claude' }) },
+      ...(connected ? [{ label: 'Mention the selection in Claude Code', onSelect: mentionSelection }] : []),
+      { type: 'divider' },
+      { label: 'Claude settings…', onSelect: () => useStore.getState().setSettingsOpen(true, 'claude') }
+    ]
+    // Open upwards from the status bar.
+    useStore.getState().openMenu(x, Math.max(8, y - items.length * 28 - 16), items)
+  }
+  return (
+    <button
+      className="sb-item"
+      title={
+        connected
+          ? 'Claude Code is connected. Its edits open here as diffs to accept or reject, and it sees the file and selection you’re on.'
+          : 'Whisk is ready for Claude Code: run claude in Whisk’s terminal and it connects by itself.'
+      }
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        openMenu(r.left, r.top)
+      }}
+    >
+      <span className={`sb-dot${connected ? ' ready' : ''}`} />
+      Claude Code
     </button>
   )
 }

@@ -30,6 +30,16 @@ export interface DiffSpec {
   rightTitle: string
   right: string
   path?: string
+  /** Set for a proposed change to accept or reject, such as Claude Code's. The right side can be edited first. */
+  review?: DiffReview
+}
+
+export interface DiffReview {
+  /** What's being asked, shown above the diff. */
+  prompt: string
+  /** Gets the right side as it stands. */
+  accept(right: string): void
+  reject(): void
 }
 
 export const isFileTab = (t: Tab) => !t.diff
