@@ -7,14 +7,32 @@ import { lensPath } from '../editor/codeLens'
 
 /**
  * Breakpoints: a red dot in the gutter, toggled by clicking there or with the
- * keymap. They're kept per project, follow the code as you edit above them,
- * and can carry a condition. While paused, the current line is highlighted.
+ * keymap. They're kept per project and follow the code as you edit above them.
+ * Alt-click or right-click one to give it a condition, a hit count or a log
+ * message; one that logs without stopping is a logpoint, a diamond. While
+ * paused, the current line is highlighted.
  */
+
+export type HitMode = 'equal' | 'atLeast' | 'every'
+
+/** Stop only on the Nth hit, from the Nth hit on, or on every Nth hit. */
+export interface HitCount {
+  mode: HitMode
+  count: number
+}
 
 export interface Breakpoint {
   /** 1-based. */
   line: number
   condition?: string
+  /** Counts only the hits where the condition holds. */
+  hitCount?: HitCount
+  /** Printed to the Debug console, with {expressions} filled in, instead of stopping. */
+  logMessage?: string
+  /** Stops after logging the message too. */
+  suspend?: boolean
+  /** Kept in the gutter but not sent to the debugger. */
+  disabled?: boolean
 }
 
 interface BreakpointState {
@@ -70,9 +88,79 @@ export function toggleBreakpoint(path: string, line: number) {
   setFileBreakpoints(path, points.some((p) => p.line === line) ? points.filter((p) => p.line !== line) : [...points, { line }])
 }
 
+/** Replaces the breakpoint on a line, or removes it when `bp` is null. */
+export function saveBreakpoint(path: string, line: number, bp: Omit<Breakpoint, 'line'> | null) {
+  const points = breakpointsIn(path).filter((p) => p.line !== line)
+  setFileBreakpoints(path, bp ? [...points, { ...bp, line }] : points)
+}
+
 export function clearAllBreakpoints() {
   useBreakpoints.setState({ byFile: {}, verified: {} })
   save()
+}
+
+/** A logpoint: prints its message and goes on. */
+export const isLogpoint = (bp: Breakpoint) => !!bp.logMessage?.trim() && !bp.suspend
+
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13
+  const suffix = teen ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'
+  return `${n}${suffix}`
+}
+
+function hitPhrase({ mode, count }: HitCount): string {
+  if (mode === 'equal') return `on the ${ordinal(count)} hit`
+  if (mode === 'atLeast') return `from the ${ordinal(count)} hit on`
+  return count === 1 ? 'on every hit' : `on every ${ordinal(count)} hit`
+}
+
+/** What a breakpoint does, in a sentence: "Logs “hp is {hp}” when hp < 10, on every 2nd hit". */
+export function describeBreakpoint(bp: Omit<Breakpoint, 'line'>): string {
+  const log = bp.logMessage?.trim()
+  if (bp.disabled) return log && !bp.suspend ? 'Disabled logpoint' : 'Disabled breakpoint'
+  const condition = bp.condition?.trim()
+  const action = log ? `Logs “${log}”${bp.suspend ? ' and stops' : ''}` : 'Stops'
+  const when = condition ? ` when ${condition}` : ''
+  const hit = bp.hitCount ? `${when ? ',' : ''} ${hitPhrase(bp.hitCount)}` : ''
+  return when || hit || log ? `${action}${when}${hit}` : 'Stops here every time'
+}
+
+const sameHit = (a?: HitCount, b?: HitCount) => a?.mode === b?.mode && a?.count === b?.count
+
+/** Whether two breakpoints do the same thing, wherever they are. */
+export const sameSettings = (a: Breakpoint, b: Breakpoint) =>
+  a.condition === b.condition && sameHit(a.hitCount, b.hitCount) && a.logMessage === b.logMessage && !!a.suspend === !!b.suspend && !!a.disabled === !!b.disabled
+
+// ---- Editing one (the popup is components/BreakpointEditor.tsx) ----
+
+export interface BreakpointEditing {
+  path: string
+  line: number
+  /** Where the popup goes, in window coordinates: under the line, at the gutter. */
+  x: number
+  y: number
+  /** The field to start in. */
+  focus: 'condition' | 'log'
+  /** The editor to give focus back to. */
+  view: EditorView
+}
+
+export const useBreakpointEditor = create<{ editing: BreakpointEditing | null }>(() => ({ editing: null }))
+
+/** Opens the breakpoint popup on a line, for the breakpoint there or a new one. */
+export function editBreakpoint(view: EditorView, line: number, focus: BreakpointEditing['focus'] = 'condition') {
+  const at = view.coordsAtPos(view.state.doc.line(line).from)
+  const gutterBox = view.dom.querySelector('.cm-breakpoint-gutter')?.getBoundingClientRect()
+  const box = view.dom.getBoundingClientRect()
+  useBreakpointEditor.setState({
+    editing: { path: view.state.facet(lensPath), line, x: gutterBox?.left ?? box.left, y: at ? at.bottom + 2 : box.top + 40, focus, view }
+  })
+}
+
+/** Opens the breakpoint popup on the cursor's line (the keymap's action). */
+export function editAtCursor(view: EditorView): boolean {
+  editBreakpoint(view, view.state.doc.lineAt(view.state.selection.main.head).number)
+  return true
 }
 
 // ---- In the editor ----
@@ -82,12 +170,13 @@ class BreakpointMarker extends GutterMarker {
     super()
   }
   eq(other: GutterMarker) {
-    return other instanceof BreakpointMarker && other.bp.condition === this.bp.condition && other.verified === this.verified
+    return other instanceof BreakpointMarker && sameSettings(other.bp, this.bp) && other.verified === this.verified
   }
   toDOM() {
+    const bp = this.bp
     const dot = document.createElement('span')
-    dot.className = `cm-bp${this.bp.condition ? ' conditional' : ''}${this.verified ? '' : ' unverified'}`
-    dot.title = this.bp.condition ? `Stops when ${this.bp.condition}` : 'Breakpoint'
+    dot.className = `cm-bp${isLogpoint(bp) ? ' log' : ''}${bp.condition || bp.hitCount ? ' conditional' : ''}${bp.disabled ? ' disabled' : this.verified ? '' : ' unverified'}`
+    dot.title = `${describeBreakpoint(bp)}\nAlt-click or right-click to edit`
     return dot
   }
 }
@@ -139,21 +228,11 @@ const execDecorations = EditorView.decorations.compute([execField], (state): Dec
 function linesIn(state: EditorState): Breakpoint[] {
   const out: Breakpoint[] = []
   const iter = state.field(markersField).iter()
-  for (; iter.value; iter.next()) out.push({ line: state.doc.lineAt(iter.from).number, condition: iter.value.bp.condition })
+  for (; iter.value; iter.next()) out.push({ ...iter.value.bp, line: state.doc.lineAt(iter.from).number })
   return out
 }
 
-const same = (a: Breakpoint[], b: Breakpoint[]) => a.length === b.length && a.every((p, i) => p.line === b[i].line && p.condition === b[i].condition)
-
-function editCondition(path: string, line: number) {
-  const points = breakpointsIn(path)
-  const current = points.find((p) => p.line === line)
-  const condition = window.prompt('Stop here only when this is true (leave empty to always stop):', current?.condition ?? '')
-  if (condition === null) return
-  const next = points.filter((p) => p.line !== line)
-  next.push({ line, condition: condition.trim() || undefined })
-  setFileBreakpoints(path, next)
-}
+const same = (a: Breakpoint[], b: Breakpoint[]) => a.length === b.length && a.every((p, i) => p.line === b[i].line && sameSettings(p, b[i]))
 
 const breakpointGutter = gutter({
   class: 'cm-breakpoint-gutter',
@@ -169,13 +248,18 @@ const breakpointGutter = gutter({
       const path = view.state.facet(lensPath)
       const number = view.state.doc.lineAt(line.from).number
       const e = event as MouseEvent
+      const has = breakpointsIn(path).some((p) => p.line === number)
+      if ((e.button === 2 && has) || (e.button === 0 && e.altKey)) {
+        editBreakpoint(view, number)
+        return true
+      }
       if (e.button === 2) {
-        const has = breakpointsIn(path).some((p) => p.line === number)
+        const any = Object.keys(useBreakpoints.getState().byFile).length > 0
         useStore.getState().openMenu(e.clientX, e.clientY, [
-          { label: has ? 'Edit condition…' : 'Add conditional breakpoint…', onSelect: () => editCondition(path, number) },
-          ...(has ? [{ label: 'Remove breakpoint', onSelect: () => toggleBreakpoint(path, number) }] : []),
-          { type: 'divider' as const },
-          { label: 'Remove all breakpoints', onSelect: clearAllBreakpoints }
+          { label: 'Add breakpoint', onSelect: () => toggleBreakpoint(path, number) },
+          { label: 'Add conditional breakpoint…', onSelect: () => editBreakpoint(view, number) },
+          { label: 'Add logpoint…', onSelect: () => editBreakpoint(view, number, 'log') },
+          ...(any ? [{ type: 'divider' as const }, { label: 'Remove all breakpoints', onSelect: clearAllBreakpoints }] : [])
         ])
         return true
       }

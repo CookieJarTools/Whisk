@@ -43,7 +43,7 @@ import { blockFolding } from './folding'
 import { changeGutter, loadGitBase } from '../git/gutter'
 import { blameExtension } from '../git/blame'
 import { breakpointExtension, showBreakpoints } from '../debug/breakpoints'
-import { debugHover } from '../debug/session'
+import { debugHover, watchMenuItems } from '../debug/session'
 import { refreshTerminalFonts } from '../terminal/terminals'
 import { stickyHeader } from './stickyHeader'
 import { allViews, getView, isDirty } from './views'
@@ -119,7 +119,8 @@ function contextMenu(view: EditorView, path: string, event: MouseEvent) {
       ? [
           { label: 'Rename symbol', hint: shortcutLabel('edit.rename'), onSelect: () => rename(view) }
         ]
-      : [])
+      : []),
+    ...watchMenuItems(view)
   ]
   const scope = view.state.field(scopeField, false)
   const symbol = scope && symbolForActions(scope.symbols, view.state.selection.main.head)

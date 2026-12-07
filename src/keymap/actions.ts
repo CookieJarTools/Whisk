@@ -24,7 +24,7 @@ import { runSelected, stopSelected } from '../run/store'
 import { debugSelected } from '../components/RunWidget'
 import { rerunTests, runTests, useTests } from '../tests/runner'
 import { isDebugging, isPaused, pause, restartDebugging, resume, stepInto, stepOut, stepOver, stopDebugging, useDebug } from '../debug/session'
-import { toggleAtCursor } from '../debug/breakpoints'
+import { editAtCursor, toggleAtCursor } from '../debug/breakpoints'
 
 /** Something a shortcut can trigger. Plugin commands become actions too (see keymap.ts). */
 export interface Action {
@@ -74,6 +74,7 @@ export const BUILT_IN_ACTIONS: Action[] = [
   { id: 'run.debug', title: 'Debug', category: 'Run', run: () => debugSelected() },
   { id: 'run.stop', title: 'Stop', category: 'Run', run: () => (isDebugging() ? void stopDebugging() : stopSelected()) },
   { id: 'debug.toggleBreakpoint', title: 'Toggle breakpoint', category: 'Debug', editor: true, run: onEditor(toggleAtCursor) },
+  { id: 'debug.editBreakpoint', title: 'Edit breakpoint', category: 'Debug', editor: true, run: onEditor(editAtCursor) },
   { id: 'debug.resume', title: 'Resume', category: 'Debug', when: isPaused, run: resume },
   { id: 'debug.stepOver', title: 'Step over', category: 'Debug', when: isPaused, run: stepOver },
   { id: 'debug.stepInto', title: 'Step into', category: 'Debug', when: isPaused, run: stepInto },

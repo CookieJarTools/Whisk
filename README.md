@@ -154,7 +154,9 @@ To add your own, or change one Whisk found, choose **Edit configurations…** fr
 
 **Tests.** The **Tests** tab runs your tests and shows the results as a tree: .NET (xUnit, NUnit, MSTest), Vitest, Jest, pytest, `cargo test` and `go test`. Click a failed test to see why; double-click to open it. **▶ Run test** appears above each test method and test class.
 
-**Debugging.** Click left of the line numbers to set a breakpoint (right-click it to add a condition), then press the bug button. When the program stops you get the call stack, the variables, values when you hover over code, and a console to evaluate expressions.
+**Debugging.** Click left of the line numbers to set a breakpoint, then press the bug button. When the program stops you get the call stack, the variables, values when you hover over code, and a console to evaluate expressions. Type an expression under **Watches** in the Debug panel, or right-click a selection or a variable and choose **Add to watches**, and it's worked out again each time the program stops.
+
+Alt-click or right-click a breakpoint to give it a condition, a hit count (stop only on the 5th hit, from the 5th hit on, or on every 5th), or a log message. With a message it becomes a logpoint, a diamond: it prints the message to the Debug console, with anything in `{braces}` evaluated, and the program carries on. **Exceptions** in the Debug panel chooses which exceptions stop the program, remembered for each debugger, and when one does, its type and message are shown at the top. Where a debugger can't do some of this itself (netcoredbg has no logpoints or hit counts), Whisk does it, pausing the program for a moment at each hit.
 
 Debuggers for **C#**, **Python** and **C, C++ and Rust** are built in; install them with one click in **Settings › Debuggers**. On Linux, `lldb-dap` (for C, C++ and Rust) comes from your package manager: it's in the `lldb` package on Arch. For any other language, click **Add your own** there and enter any debugger that speaks the Debug Adapter Protocol.
 
@@ -202,6 +204,7 @@ These are the defaults in the Whisk keymap. Change any of them in **Settings ›
 | Ctrl+K / Ctrl+Shift+K | Commit / push |
 | Shift+F10 / Shift+F9 / Ctrl+F2 | Run / debug / stop |
 | Ctrl+F8 | Toggle breakpoint |
+| Ctrl+Shift+F8 | Edit the breakpoint on this line |
 | F9 / F7 | Resume / step into (while debugging) |
 | Ctrl+Alt+A | Ask Claude about the code at the cursor |
 

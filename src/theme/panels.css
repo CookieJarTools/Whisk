@@ -1872,6 +1872,28 @@
   background: transparent;
   border: 1.5px solid var(--del);
 }
+.cm-bp.unverified::after {
+  color: var(--del);
+}
+/* A logpoint: a diamond, as it prints rather than stops. */
+.cm-bp.log {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.cm-bp.log.conditional::after {
+  line-height: 8px;
+  transform: rotate(-45deg);
+}
+.cm-bp.disabled {
+  background: transparent;
+  border: 1.5px solid var(--text-faint);
+  box-shadow: none;
+}
+.cm-bp.disabled::after {
+  color: var(--text-faint);
+}
 .cm-exec-arrow {
   width: 0;
   height: 0;
@@ -2077,6 +2099,205 @@
   padding-left: 10px;
   color: var(--text-faint);
   font-size: 11px;
+}
+.dbg-var-value.error {
+  color: var(--del);
+  opacity: 0.8;
+}
+.dbg-section + .dbg-section {
+  margin-top: 6px;
+}
+.dbg-watch-remove {
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  flex-shrink: 0;
+  visibility: hidden;
+}
+.dbg-var-type + .dbg-watch-remove {
+  margin-left: 4px;
+}
+.dbg-var:hover .dbg-watch-remove {
+  visibility: visible;
+}
+.dbg-watch-input {
+  display: block;
+  width: 100%;
+  height: 22px;
+  padding: 0 10px 0 23px;
+}
+.dbg-watch-input::placeholder {
+  color: var(--text-faint);
+}
+.dbg-watch-input:focus {
+  background: var(--surface-2);
+}
+.dbg-exception {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  background: var(--del-dim);
+  border-bottom: 1px solid var(--border-faint);
+  box-shadow: inset 2px 0 0 var(--del);
+  user-select: text;
+}
+.dbg-exception-type {
+  flex-shrink: 0;
+  color: var(--del);
+  font-weight: 600;
+}
+.dbg-exception-message {
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.dbg-exception-mode {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+.dbg-exc-btn {
+  height: 22px;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.dbg-pop-backdrop,
+.bpe-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+}
+.dbg-pop,
+.bpe {
+  position: fixed;
+  z-index: 56;
+  background: var(--elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+  animation: popIn 0.1s ease-out;
+}
+.dbg-pop {
+  width: 300px;
+  padding: 6px;
+}
+.dbg-pop-head {
+  padding: 4px 6px 6px;
+  color: var(--text-faint);
+  font-size: 10.5px;
+}
+.dbg-pop-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: var(--r-sm);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.dbg-pop-check:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.dbg-pop-check input,
+.bpe-check input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.dbg-pop-check input {
+  margin: 2px 0 0;
+}
+.dbg-pop-hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.dbg-pop-note {
+  padding: 6px;
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* ---- Breakpoint popup ---- */
+.bpe {
+  width: 420px;
+  padding: 10px 12px 12px;
+}
+.bpe-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.bpe-title {
+  font-weight: 600;
+}
+.bpe-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.bpe-check input {
+  margin: 0;
+}
+.bpe-check.off {
+  opacity: 0.45;
+  cursor: default;
+}
+.bpe-enabled {
+  margin-left: auto;
+}
+.bpe-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 12px;
+}
+.bpe-grid > label:not(.bpe-check) {
+  color: var(--text-dim);
+}
+.bpe-field {
+  font-family: var(--font-mono);
+}
+.bpe-hit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bpe-count {
+  width: 64px;
+}
+.bpe-summary {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.bpe-note {
+  margin-top: 4px;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+.bpe-foot {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
 }
 .dbg-console {
   display: flex;

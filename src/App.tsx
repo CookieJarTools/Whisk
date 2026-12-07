@@ -8,6 +8,7 @@ import { StatusBar } from './components/StatusBar'
 import { SearchEverywhere } from './components/SearchEverywhere'
 import { NewProjectWizard } from './components/NewProjectWizard'
 import { UsagesPopup } from './components/UsagesPopup'
+import { BreakpointEditor } from './components/BreakpointEditor'
 import { ContextMenu, Toasts } from './components/Overlays'
 import { SettingsDialog } from './components/Settings'
 import { Welcome } from './components/Welcome'
@@ -123,6 +124,7 @@ export default function App() {
       <SearchEverywhere />
       <NewProjectWizard />
       <UsagesPopup />
+      <BreakpointEditor />
       <SettingsDialog />
       <ContextMenu />
       <Toasts />

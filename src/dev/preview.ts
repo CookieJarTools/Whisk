@@ -261,7 +261,14 @@ handlers.lsp_send = (a: { id: number; message: string }) => {
   switch (req.command) {
     case 'initialize':
       event('initialized')
-      return reply({ supportsConfigurationDoneRequest: true })
+      return reply({
+        supportsConfigurationDoneRequest: true,
+        supportsConditionalBreakpoints: true,
+        exceptionBreakpointFilters: [
+          { filter: 'user-unhandled', label: 'user-unhandled' },
+          { filter: 'all', label: 'all' }
+        ]
+      })
     case 'setBreakpoints':
       return reply({ breakpoints: req.arguments.breakpoints.map((b: { line: number }, i: number) => ({ id: i + 1, verified: true, line: b.line })) })
     case 'configurationDone':
