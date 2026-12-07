@@ -137,5 +137,10 @@ export const ipc = {
   /** A call on a running Voxear editor's or game's link; rejects with a VoxearFailure. */
   voxearCall: <T = unknown>(file: string, call: string, args?: Record<string, unknown>) => invoke<T>('voxear_call', { file, call, args: args ?? null }),
   voxearLink: (file: string) => invoke<VoxearLinkAbout | null>('voxear_link', { file }),
-  voxearEngine: (root: string, chosen: string | null) => invoke<VoxearEngine | null>('voxear_engine', { root, chosen })
+  voxearEngine: (root: string, chosen: string | null) => invoke<VoxearEngine | null>('voxear_engine', { root, chosen }),
+  /** Listens for Claude Code with these folders open (or updates them); the port, or null when Claude Code isn't installed. */
+  claudeCodeStart: (folders: string[]) => invoke<number | null>('claude_code_start', { folders }),
+  claudeCodeStop: () => invoke<void>('claude_code_stop'),
+  claudeCodeReply: (call: number, result: unknown) => invoke<void>('claude_code_reply', { call, result }),
+  claudeCodeNotify: (method: string, params: unknown) => invoke<void>('claude_code_notify', { method, params })
 }

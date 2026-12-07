@@ -59,6 +59,37 @@ export interface SymbolMatch {
   declaration: string
 }
 
+/** An error or warning in a file, from a language server or Whisk's own checks. */
+export interface ProblemInfo {
+  message: string
+  severity: 'error' | 'warning' | 'info' | 'hint'
+  /** Who reported it: the language server's name for itself, or `whisk` for Whisk's checks. */
+  source: string
+  /** The checker's code for it, e.g. `CS0103`, if it has one. */
+  code?: string
+  path: string
+  relativePath: string
+  language: string
+  fence: string
+  /** 1-based. */
+  line: number
+  column: number
+  /** The text of the line it's on. */
+  lineText: string
+  /** The declaration it's in: the method or function, or failing that the type. */
+  symbol: SymbolInfo | null
+  /** The code to show with it: the whole declaration if that's short, otherwise the lines around it. Lines are 1-based. */
+  excerpt: { startLine: number; endLine: number; text: string }
+}
+
+/** An entry in the Alt+Enter menu on a problem. */
+export interface ProblemAction {
+  id: string
+  /** Can depend on the problem, e.g. to say “error” or “warning”. */
+  label: string | ((problem: ProblemInfo) => string)
+  run(problem: ProblemInfo, ide: IdeApi): void | Promise<void>
+}
+
 export interface CommandDef {
   id: string
   title: string
@@ -91,7 +122,7 @@ export interface IdeApi {
   shell: {
     openUrl(url: string): Promise<void>
     which(program: string): Promise<string | null>
-    /** Opens a terminal window in `cwd` running `args`. */
+    /** Opens a terminal in Whisk's bottom panel, in `cwd`, running `args` (program first). */
     runInTerminal(cwd: string, args: string[]): Promise<void>
     /** Writes a scratch file to the temp folder and returns its path. */
     writeTemp(name: string, content: string): Promise<string>
@@ -104,6 +135,7 @@ export interface IdeApi {
 
 export interface PluginContext extends IdeApi {
   registerSymbolAction(action: SymbolAction): void
+  registerProblemAction(action: ProblemAction): void
   registerCommand(command: CommandDef): void
 }
 

@@ -1,6 +1,6 @@
 # Plugins
 
-Plugins can add links above methods and classes, entries in the right-click menu, and commands with their own shortcuts.
+Plugins can add links above methods and classes, entries in the right-click menu and the Alt+Enter menu, and commands with their own shortcuts.
 
 To add one, put a `plugin.js` file in its own folder in Whisk's plugins folder:
 
@@ -25,6 +25,13 @@ export default {
         await ide.ui.copy(`TODO: ${symbol.name} (${symbol.relativePath}:${symbol.startLine})`)
         ide.ui.toast('Copied', 'success')
       }
+    })
+
+    // An entry in the Alt+Enter menu on an error or warning
+    ctx.registerProblemAction({
+      id: 'search-error',
+      label: (problem) => `Search the web for this ${problem.severity}`,
+      run: (problem, ide) => ide.shell.openUrl(`https://duckduckgo.com/?q=${encodeURIComponent(problem.message)}`)
     })
 
     // A command in Find action (Ctrl+Shift+A), with a default shortcut

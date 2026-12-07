@@ -33,6 +33,7 @@ import { installVoxear } from './voxear/voxear'
 import { installProfiler } from './voxear/profiler'
 import { installEngineLog } from './voxear/log'
 import { voxearPlugin } from './voxear/plugin'
+import { installClaudeCode } from './claudeCode/connection'
 
 /** How long a slid-in bar stays after the mouse leaves it, so brushing past doesn't flicker. */
 const PEEK_LINGER_MS = 350
@@ -79,6 +80,7 @@ export default function App() {
     installProfiler()
     installEngineLog()
     installOpenArgs()
+    installClaudeCode()
   }, [])
 
   // Language servers belong to a folder; switching folders restarts them.

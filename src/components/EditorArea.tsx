@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import MarkdownIt from 'markdown-it'
+import type { MergeView } from '@codemirror/merge'
 import { useStore, type CursorInfo, type Pane, type Tab } from '../store/store'
 import { createEditor } from '../editor/setup'
 import { createDiffView } from '../editor/diffView'
@@ -46,13 +47,30 @@ function EditorHost({ tab, visible }: { tab: Tab; visible: boolean }) {
 
 function DiffHost({ tab }: { tab: Tab }) {
   const ref = useRef<HTMLDivElement>(null)
+  const merge = useRef<MergeView | null>(null)
   useEffect(() => {
     const view = createDiffView(tab.diff!, tab.name, ref.current!)
-    return () => view.destroy()
+    merge.current = view
+    return () => {
+      merge.current = null
+      view.destroy()
+    }
   }, [tab.diff, tab.name])
-  const { leftTitle, rightTitle } = tab.diff!
+  const { leftTitle, rightTitle, right, review } = tab.diff!
   return (
     <div className="diff-host">
+      {review && (
+        <div className="diff-review">
+          <Icon name="sparkle" size={13} />
+          <span>{review.prompt}</span>
+          <button className="btn btn-primary" onClick={() => review.accept(merge.current?.b.state.doc.toString() ?? right)}>
+            Accept
+          </button>
+          <button className="btn" onClick={() => review.reject()}>
+            Reject
+          </button>
+        </div>
+      )}
       <div className="diff-titles">
         <span>{leftTitle}</span>
         <span>{rightTitle}</span>
