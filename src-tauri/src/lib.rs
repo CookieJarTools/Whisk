@@ -46,6 +46,8 @@ pub fn run() {
             fs::list_files,
             fs::find_type_definitions,
             search::search_project,
+            search::replace_preview,
+            search::replace_in_files,
             search::index_symbols,
             lsp::lsp_start,
             lsp::lsp_send,

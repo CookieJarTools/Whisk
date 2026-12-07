@@ -1821,6 +1821,139 @@
   color: var(--text-dim);
 }
 
+/* ---- Replace in Files ---- */
+.search-replace-toggle {
+  width: 14px;
+  height: 22px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--text-faint);
+}
+.search-replace-toggle:hover {
+  color: var(--text);
+}
+.search-replace-toggle svg {
+  transition: transform 0.12s;
+}
+.search-replace-toggle.open svg {
+  transform: rotate(90deg);
+}
+.search-replace-row {
+  padding-left: 34px;
+}
+.search-replace-go {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+.replaced-line {
+  white-space: pre;
+}
+.replaced-line del {
+  background: var(--del-dim);
+  color: var(--del);
+  border-radius: 2px;
+}
+.replaced-line ins {
+  background: var(--add-dim);
+  color: var(--add);
+  text-decoration: none;
+  border-radius: 2px;
+}
+.replace-view {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.replace-what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+.replace-what code {
+  color: var(--text);
+  font-family: var(--font-mono);
+  white-space: pre;
+}
+.replace-go {
+  height: 22px;
+  margin-left: 8px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+.replace-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+}
+.replace-file-row,
+.replace-match {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  padding: 0 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.replace-file-row:hover,
+.replace-match:hover {
+  background: var(--surface-2);
+}
+.replace-file-row input,
+.replace-match input {
+  accent-color: var(--accent);
+  margin: 0;
+  cursor: pointer;
+}
+.replace-file-name {
+  flex-shrink: 0;
+  color: var(--text);
+}
+.replace-file-dir,
+.replace-file-count,
+.replace-blocked {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+.replace-blocked {
+  color: var(--warn);
+}
+.replace-file.blocked .replace-match {
+  opacity: 0.5;
+}
+.replace-match {
+  padding-left: 25px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.replace-match .replaced-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.replace-line-no {
+  min-width: 32px;
+  text-align: right;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+.replace-more {
+  padding: 8px 12px;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
 .ctxmenu-item:disabled {
   opacity: 0.55;
   cursor: default;
